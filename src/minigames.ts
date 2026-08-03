@@ -2,6 +2,7 @@
    Starry ☆ Little Days — minigame registry
    ====================================================================== */
 
+import { AcroStarsMinigame } from './minigames/acrostars';
 import { ArtMinigame } from './minigames/art';
 import { BalletMinigame } from './minigames/ballet';
 import { BalloonBopMinigame } from './minigames/balloonbop';
@@ -41,6 +42,13 @@ export const Minigames = (() => {
     BaseMinigame,
     ChoiceQuizMinigame,
   };
+
+  // just-for-fun games (launched by NPCs, freeGames lists, or tiles)
+  api.register('acrostars', AcroStarsMinigame, {
+    label: 'Acro Stars', energy: 8, minutes: 25, minEnergy: 10,
+    keys: ['up', 'down', 'left', 'right'],
+    description: 'Watch Coach Finn show a sequence of acrobatic moves, then repeat them.',
+  });
 
   // classes (launched on a schedule via CLASS_INFO in main.ts — their
   // energy/minutes here only apply if something launches them as fun games)

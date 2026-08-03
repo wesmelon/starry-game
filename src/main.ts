@@ -797,12 +797,21 @@ export const Game = (() => {
       });
       return;
     }
-    if (player.map === 'rollerpark' && ch === '/') {
+    if (player.map === 'rollerpark' && (ch === '/' || Maps.tileAt(player.map, Math.floor(player.x), Math.floor(player.y - 0.15)) === '/')) {
       UI.choose('Wonder Roll Park', 'A shiny puzzle table is ready for a rolling marble.', [
         { label: 'Play Roller Lab', value: 'game' },
         { label: 'Not now', value: null },
       ], v => {
         if (v === 'game') startFunGame({ name: 'Wonder Roll Park' }, 'rollerlab');
+      });
+      return;
+    }
+    if (player.map === 'rollerpark' && (ch === 'Q' || Maps.tileAt(player.map, Math.floor(player.x), Math.floor(player.y - 0.15)) === 'Q')) {
+      UI.choose('Gymnastics Mat', 'A soft purple mat is laid out with arrows for poses.', [
+        { label: 'Play Acro Stars', value: 'game' },
+        { label: 'Not now', value: null },
+      ], v => {
+        if (v === 'game') startFunGame({ name: 'Gymnastics Mat' }, 'acrostars');
       });
       return;
     }

@@ -223,6 +223,7 @@ reference.
 | `bubblepop` | Bubble Pop | city bubble-stand tile |
 | `balloonbop` | Balloon Bop | city balloon-cart tile |
 | `hopscotch` | Hopscotch Hero | city hopscotch tile, alphabet prompts |
+| `acrostars` | Acro Stars | wonder roll park gymnastics mat, sequence memory |
 
 The single source of truth for the playable list is the block of
 `api.register(...)` calls in `src/minigames.ts` — each game's label,
