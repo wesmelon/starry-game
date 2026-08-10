@@ -416,6 +416,7 @@ export const Maps = (() => {
   ];
 
   const warps: Record<string, Record<string, Warp>> = {};   // mapName -> { 'x,y': {map, x, y, dir} }
+  const entry: Record<string, Warp> = {};   // mapName -> a walkable spot to land a player there
 
   function find(mapName: string, ch: string) {
     const rows = DATA[mapName].rows;
@@ -444,9 +445,17 @@ export const Maps = (() => {
       warps[L.a.map][a.x + ',' + a.y] = { map: L.b.map, x: b.x + f[0], y: b.y + f[1], dir: L.dir };
       warps[L.b.map][b.x + ',' + b.y] = { map: L.a.map, x: a.x + r[0], y: a.y + r[1], dir: OPP[L.dir] };
     }
+    // one walkable landing spot per map, taken from whatever door/bus link
+    // already leads there — every map is the target of at least one warp
+    for (const from of Object.keys(warps)) {
+      for (const w of Object.values(warps[from])) {
+        if (!entry[w.map]) entry[w.map] = w;
+      }
+    }
   }
 
   function get(name: string) { return DATA[name]; }
+  function entryPoint(name: string): Warp | null { return entry[name] || null; }
   function tileAt(name: string, x: number, y: number): string {
     const rows = DATA[name].rows;
     if (y < 0 || y >= rows.length || x < 0 || x >= rows[0].length) return '#';
@@ -459,5 +468,5 @@ export const Maps = (() => {
   }
   function warpAt(name: string, x: number, y: number): Warp | null { return warps[name] && warps[name][x + ',' + y] || null; }
 
-  return { DATA, SOLID, DOORS, LINKS, init, get, tileAt, isSolid, isWater, size, warpAt, find };
+  return { DATA, SOLID, DOORS, LINKS, init, get, tileAt, isSolid, isWater, size, warpAt, find, entryPoint };
 })();

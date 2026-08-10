@@ -493,10 +493,36 @@ export const UI = (() => {
     text(g, 'M to close', W / 2, fy + 26, 15, '#b8a8c8', 'center', 400);
   }
 
+  // ---------------- dev debug menu (teleport to any place or minigame) ----------------
+  function drawDebugMenu(g: Ctx, info: { places: { id: string; label: string }[]; games: { id: string; label: string }[]; col: number; sel: number }) {
+    const W = g.canvas.width, H = g.canvas.height;
+    g.fillStyle = 'rgba(30,20,40,.78)'; g.fillRect(0, 0, W, H);
+    text(g, '☆ Developer Warp ☆', W / 2, 48, 26, '#ffe082', 'center');
+    const cols = [{ title: 'Places', items: info.places }, { title: 'Minigames', items: info.games }];
+    const gap = 36, px0 = 60, py = 78, ph = H - py - 60, pw = (W - px0 * 2 - gap) / 2;
+    cols.forEach((c, ci) => {
+      const cx = px0 + ci * (pw + gap);
+      panel(g, cx, py, pw, ph, 'rgba(255,250,240,.96)', ci === info.col ? '#ffb84f' : '#e0b8d0');
+      text(g, c.title, cx + pw / 2, py + 30, 20, '#b85c8a', 'center');
+      const top = py + 58, avail = ph - 58 - 16;
+      const rowH = Math.min(34, avail / c.items.length);
+      c.items.forEach((it, i) => {
+        const ry = top + i * rowH + rowH / 2;
+        const active = ci === info.col && i === info.sel;
+        if (active) {
+          rr(g, cx + 14, ry - rowH / 2 + 2, pw - 28, rowH - 4, 8);
+          g.fillStyle = '#ffe6f0'; g.fill();
+        }
+        text(g, it.label, cx + 28, ry, Math.min(17, rowH - 6), active ? '#b85c8a' : '#6a5a7a', 'left');
+      });
+    });
+    text(g, '←→ switch list · ↑↓ select · E warp / play · ` to close', W / 2, H - 24, 15, 'rgba(255,255,255,.75)', 'center', 400);
+  }
+
   return {
     say, choose, active, dialogKey, dialogUpdate, drawDialog,
     toast, toastUpdate, drawToasts,
-    drawHUD, drawLocation, drawTint, drawTitle, drawSummary, drawBook, drawJournal, drawMap,
+    drawHUD, drawLocation, drawTint, drawTitle, drawSummary, drawBook, drawJournal, drawMap, drawDebugMenu,
     fmtClock, DAY_NAMES,
   };
 })();

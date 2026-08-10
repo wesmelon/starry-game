@@ -57,12 +57,15 @@ export const Game = (() => {
   const DAY_START = 7 * 60, DAY_END = 22 * 60;
 
   let canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D;
-  let state = 'title';          // title | play | minigame | book | journal | map | summary
+  let state = 'title';          // title | play | minigame | book | journal | map | debug | summary
   let titleStarted = false, titleSel = 0;
   let audioReady = false;
   let time = 0, last = 0;
   let mg: Minigame | null = null;   // active minigame
   let bookSel = 0;
+  let debugCol = 0, debugSel = 0;   // 0 = places, 1 = minigames
+  const DEBUG_PLACES = () => Object.keys(Maps.DATA).map(id => ({ id, label: Maps.get(id).label }));
+  const DEBUG_GAMES = () => Minigames.types().map((id: string) => ({ id, label: Minigames.meta(id)?.label || id }));
   let fade: { t: number; dur: number; mid: () => void; fired: boolean } | null = null;
   let locT = 0, locLabel = '';
   let summaryInfo: { day: number; lines: string[] } | null = null, summaryT = 0;
@@ -1022,6 +1025,28 @@ export const Game = (() => {
       setLocation(Maps.get(w.map).label);
     });
   }
+  // ---------- dev debug menu ----------
+  function debugWarpTo(mapId: string) {
+    const e = Maps.entryPoint(mapId);
+    if (!e) return;
+    held.clear();
+    state = 'play';
+    AudioSys.sfx('select');
+    fadeTo(() => {
+      player.map = mapId;
+      player.x = e.x + 0.5;
+      player.y = e.y + 0.85;
+      player.dir = e.dir;
+      player.riding = false;
+      placeNPCs();
+      setLocation(Maps.get(mapId).label);
+    });
+  }
+  function debugPlayGame(id: string) {
+    AudioSys.sfx('select');
+    state = 'minigame';
+    mg = Minigames[id](() => { mg = null; state = 'play'; });
+  }
   function playerFrame() {
     return player.moving ? 1 + Math.floor(player.animT * 6) % 2 : 0;
   }
@@ -1453,6 +1478,7 @@ export const Game = (() => {
           .filter(n => npcState[n.id] && npcState[n.id].map === player.map)
           .map(n => ({ x: npcState[n.id].x, y: npcState[n.id].y, friend: !!n.friend })),
       });
+      if (state === 'debug') UI.drawDebugMenu(ctx, { places: DEBUG_PLACES(), games: DEBUG_GAMES(), col: debugCol, sel: debugSel });
     }
     if (fade) {
       const a = fade.t < fade.dur ? fade.t / fade.dur : 1 - (fade.t - fade.dur) / fade.dur;
@@ -1508,7 +1534,7 @@ export const Game = (() => {
     if (e.repeat && state !== 'play') return;
     const act = CODE_MAP[e.code];
     const alpha = state === 'minigame' ? keyLetter(e.code) : null;
-    if (CODE_MAP[e.code] || alpha || ['KeyB', 'KeyJ', 'KeyM', 'KeyN'].includes(e.code)) e.preventDefault();
+    if (CODE_MAP[e.code] || alpha || ['KeyB', 'KeyJ', 'KeyM', 'KeyN', 'Backquote'].includes(e.code)) e.preventDefault();
     if (!audioReady) {
       AudioSys.init(); AudioSys.resume();
       audioReady = true;
@@ -1557,11 +1583,24 @@ export const Game = (() => {
       if (e.code === 'KeyM' || act === 'back' || act === 'action') { state = 'play'; AudioSys.sfx('blip'); }
       return;
     }
+    if (state === 'debug') {
+      if (e.code === 'Backquote' || act === 'back') { state = 'play'; AudioSys.sfx('blip'); return; }
+      const list = debugCol === 0 ? DEBUG_PLACES() : DEBUG_GAMES();
+      if (act === 'left' || act === 'right') { debugCol = 1 - debugCol; debugSel = 0; AudioSys.sfx('blip'); }
+      if (act === 'up') { debugSel = (debugSel + list.length - 1) % list.length; AudioSys.sfx('blip'); }
+      if (act === 'down') { debugSel = (debugSel + 1) % list.length; AudioSys.sfx('blip'); }
+      if (act === 'action') {
+        const picked = list[debugSel];
+        if (picked) { if (debugCol === 0) debugWarpTo(picked.id); else debugPlayGame(picked.id); }
+      }
+      return;
+    }
     // play state
     if (UI.active()) { if (act && !e.repeat) UI.dialogKey(act); return; }
     if (e.code === 'KeyB') { state = 'book'; AudioSys.sfx('select'); return; }
     if (e.code === 'KeyJ') { state = 'journal'; AudioSys.sfx('select'); return; }
     if (e.code === 'KeyM') { state = 'map'; AudioSys.sfx('select'); return; }
+    if (e.code === 'Backquote') { debugCol = 0; debugSel = 0; state = 'debug'; AudioSys.sfx('select'); return; }
     if (act === 'action' && !e.repeat && !fade) { interact(); return; }
     if (['left', 'right', 'up', 'down'].includes(act)) held.add(act);
   }

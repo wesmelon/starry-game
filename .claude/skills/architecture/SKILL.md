@@ -37,11 +37,14 @@ event → `Game.init()` (grep `function init` in main.ts) →
 `loop` calls `update(dt)` then `draw()` forever. dt is clamped to 50ms.
 
 `main.ts` runs a state machine in the `state` variable:
-`title | play | minigame | book | journal | map | summary`. `play` is
+`title | play | minigame | book | journal | map | debug | summary`. `play` is
 the walking-around world; `minigame` delegates `update/draw/key` to the
-active `mg` object; `summary` is the end-of-day screen. Input arrives
-via `onKey`, which normalizes keys to `left/right/up/down/action/back`
-(`CODE_MAP`).
+active `mg` object; `summary` is the end-of-day screen; `debug` is the
+backtick-triggered dev warp menu (teleport to any map via
+`Maps.entryPoint()`, or launch any minigame directly, bypassing
+energy/star economics — see `debugWarpTo`/`debugPlayGame` in main.ts).
+Input arrives via `onKey`, which normalizes keys to
+`left/right/up/down/action/back` (`CODE_MAP`).
 
 ## The tile-character registry
 
