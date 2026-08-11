@@ -34,7 +34,7 @@ export const Minigames = (() => {
         automatically plays every registered game using meta().keys. */
     register(name: string, Ctor: MinigameCtor, meta: MinigameMetaInput) {
       registry[name] = Ctor;
-      metas[name] = { energy: 12, minutes: 40, minEnergy: 15, ...meta };
+      metas[name] = { energy: 12, minutes: 40, minEnergy: 15, back: false, ...meta };
       api[name] = (done: MinigameDone) => new Ctor(done);
     },
     meta(name: string): MinigameMeta | undefined { return metas[name]; },
@@ -87,7 +87,7 @@ export const Minigames = (() => {
   });
   api.register('rollerlab', RollerLabMinigame, {
     label: 'Roller Lab', energy: 10, minutes: 35, minEnergy: 10,
-    keys: ['left', 'right', 'up', 'down', 'action'],
+    keys: ['left', 'right', 'up', 'down', 'action'], back: true,
     description: 'Roll a cute gravity-pulled marble through six floor mazes with bounce pads and push boxes, or build and test a tiny custom map.',
   });
   api.register('shells', ShellsMinigame, {

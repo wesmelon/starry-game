@@ -8,6 +8,7 @@ import { SpriteLib } from './sprites';
 import { Maps } from './maps';
 import { Entities } from './entities';
 import { Minigames } from './minigames';
+import { Touch } from './touch';
 import { UI } from './ui';
 import type { ChoiceOpt } from './ui';
 import type { Animal, Dir, Minigame, Npc, Warp } from './types';
@@ -62,6 +63,7 @@ export const Game = (() => {
   let audioReady = false;
   let time = 0, last = 0;
   let mg: Minigame | null = null;   // active minigame
+  let mgName = '';                  // ...and which one it is (the touch controls read its meta)
   let bookSel = 0;
   let debugCol = 0, debugSel = 0;   // 0 = places, 1 = minigames
   const DEBUG_PLACES = () => Object.keys(Maps.DATA).map(id => ({ id, label: Maps.get(id).label }));
@@ -204,9 +206,20 @@ export const Game = (() => {
                               'Yum yum, all gone! Full tummy, happy heart.']);
     });
   }
-  function startClass(type: string) {
+  /** Start a registered minigame. Everything the game needs afterwards
+      (rewards, and the touch button layout) hangs off its name. */
+  function runGame(name: string, done: (stars: number, perfect: boolean) => void) {
+    mgName = name;
     state = 'minigame';
-    mg = Minigames[type]((stars: number, perfect: boolean) => endClass(type, stars, perfect));
+    mg = Minigames.create(name, done);
+  }
+  function leaveGame() {
+    mg = null;
+    mgName = '';
+    state = 'play';
+  }
+  function startClass(type: string) {
+    runGame(type, (stars: number, perfect: boolean) => endClass(type, stars, perfect));
   }
   function endClass(type: string, stars: number, perfect: boolean) {
     const c = CLASS_INFO[type];
@@ -232,8 +245,7 @@ export const Game = (() => {
       } as Record<string, Record<number, string>>)[c.skill];
       if (milestones && milestones[after]) award(milestones[after]);
     }
-    mg = null;
-    state = 'play';
+    leaveGame();
   }
 
   // ---------- shop ----------
@@ -305,8 +317,7 @@ export const Game = (() => {
       UI.say(npc.name, ['Ooh, those are sleepy eyes! Have a little snack or a nap first.']);
       return;
     }
-    state = 'minigame';
-    mg = Minigames[game]((stars: number, perfect: boolean) => endFunGame(npc, game!, stars, perfect));
+    runGame(game, (stars: number, perfect: boolean) => endFunGame(npc, game!, stars, perfect));
   }
   function endFunGame(npc: { name: string; game?: string }, game: string, stars: number, perfect: boolean) {
     const info = funGameInfo(game);
@@ -322,8 +333,7 @@ export const Game = (() => {
     } else {
       UI.toast('Again! That one is just for fun now.', 'sun');
     }
-    mg = null;
-    state = 'play';
+    leaveGame();
   }
 
   // ---------- sleeping ----------
@@ -1044,8 +1054,7 @@ export const Game = (() => {
   }
   function debugPlayGame(id: string) {
     AudioSys.sfx('select');
-    state = 'minigame';
-    mg = Minigames[id](() => { mg = null; state = 'play'; });
+    runGame(id, () => leaveGame());
   }
   function playerFrame() {
     return player.moving ? 1 + Math.floor(player.animT * 6) % 2 : 0;
@@ -1128,6 +1137,7 @@ export const Game = (() => {
 
   // ---------- update ----------
   function update(dt: number) {
+    Touch.sync();               // fingers still on the d-pad keep walking
     UI.toastUpdate(dt);
     if (fade) {
       fade.t += dt;
@@ -1480,6 +1490,7 @@ export const Game = (() => {
       });
       if (state === 'debug') UI.drawDebugMenu(ctx, { places: DEBUG_PLACES(), games: DEBUG_GAMES(), col: debugCol, sel: debugSel });
     }
+    Touch.draw(ctx);          // the on-screen d-pad and buttons, on tablets
     if (fade) {
       const a = fade.t < fade.dur ? fade.t / fade.dur : 1 - (fade.t - fade.dur) / fade.dur;
       ctx.fillStyle = `rgba(20,16,38,${Math.max(0, Math.min(1, a)).toFixed(3)})`;
@@ -1488,11 +1499,18 @@ export const Game = (() => {
   }
 
   // ---------- input ----------
+  // Keys and fingers both end up in doAction() with one of these:
+  // left / right / up / down / action / back, one of the screen actions
+  // below, or a single letter (the letter minigames).
   const CODE_MAP: Record<string, string> = {
     ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
     ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
     KeyE: 'action', Enter: 'action', Space: 'action', Escape: 'back',
   };
+  const SCREEN_MAP: Record<string, string> = {
+    KeyB: 'book', KeyJ: 'journal', KeyM: 'map', KeyN: 'music', Backquote: 'debug',
+  };
+  const NAV = ['left', 'right', 'up', 'down', 'action', 'back'];
   function keyLetter(code: string): string | null {
     return /^Key[A-Z]$/.test(code) ? code.slice(3).toLowerCase() : null;
   }
@@ -1530,26 +1548,30 @@ export const Game = (() => {
     });
   }
 
-  function onKey(e: KeyboardEvent) {
-    if (e.repeat && state !== 'play') return;
-    const act = CODE_MAP[e.code];
-    const alpha = state === 'minigame' ? keyLetter(e.code) : null;
-    if (CODE_MAP[e.code] || alpha || ['KeyB', 'KeyJ', 'KeyM', 'KeyN', 'Backquote'].includes(e.code)) e.preventDefault();
+  /** Browsers only make sound after the player has touched something. */
+  function wakeAudio() {
     if (!audioReady) {
-      AudioSys.init(); AudioSys.resume();
+      AudioSys.init();
       audioReady = true;
     }
     AudioSys.resume();
+  }
+  function toggleMusic() {
+    const on = AudioSys.toggleMusic();
+    UI.toast(on ? 'Music on ♪' : 'Music off', 'note');
+  }
+
+  /** One action, from a key or from a finger. */
+  function doAction(act: string, repeat = false) {
+    if (repeat && state !== 'play') return;
     if (state === 'minigame' && mg) {
-      if (mg.inputMode === 'letters' && alpha) { mg.key(alpha); return; }
-      if (act) { mg.key(act); return; }
-      if (mg.inputMode === 'letters') return;
-    }
-    if (e.code === 'KeyN') {
-      const on = AudioSys.toggleMusic();
-      UI.toast(on ? 'Music on ♪' : 'Music off', 'note');
+      // a game keeps the screen to itself: only music escapes, and the
+      // sticker book and friends stay shut until it is over
+      if (act === 'music') { toggleMusic(); return; }
+      if (NAV.includes(act) || /^[a-z]$/.test(act)) mg.key(act);
       return;
     }
+    if (act === 'music') { toggleMusic(); return; }
     if (state === 'title') {
       if (!titleStarted) { titleStarted = true; AudioSys.sfx('confirm'); return; }
       const n = hasSave() ? 2 : 1;
@@ -1572,19 +1594,19 @@ export const Game = (() => {
       if (act === 'up') bookSel = (bookSel + n - cols) % n;
       if (act === 'down') bookSel = (bookSel + cols) % n;
       if (act === 'left' || act === 'right' || act === 'up' || act === 'down') AudioSys.sfx('blip');
-      if (e.code === 'KeyB' || act === 'back' || act === 'action') state = 'play';
+      if (act === 'book' || act === 'back' || act === 'action') state = 'play';
       return;
     }
     if (state === 'journal') {
-      if (e.code === 'KeyJ' || act === 'back' || act === 'action') state = 'play';
+      if (act === 'journal' || act === 'back' || act === 'action') state = 'play';
       return;
     }
     if (state === 'map') {
-      if (e.code === 'KeyM' || act === 'back' || act === 'action') { state = 'play'; AudioSys.sfx('blip'); }
+      if (act === 'map' || act === 'back' || act === 'action') { state = 'play'; AudioSys.sfx('blip'); }
       return;
     }
     if (state === 'debug') {
-      if (e.code === 'Backquote' || act === 'back') { state = 'play'; AudioSys.sfx('blip'); return; }
+      if (act === 'debug' || act === 'back') { state = 'play'; AudioSys.sfx('blip'); return; }
       const list = debugCol === 0 ? DEBUG_PLACES() : DEBUG_GAMES();
       if (act === 'left' || act === 'right') { debugCol = 1 - debugCol; debugSel = 0; AudioSys.sfx('blip'); }
       if (act === 'up') { debugSel = (debugSel + list.length - 1) % list.length; AudioSys.sfx('blip'); }
@@ -1596,17 +1618,65 @@ export const Game = (() => {
       return;
     }
     // play state
-    if (UI.active()) { if (act && !e.repeat) UI.dialogKey(act); return; }
-    if (e.code === 'KeyB') { state = 'book'; AudioSys.sfx('select'); return; }
-    if (e.code === 'KeyJ') { state = 'journal'; AudioSys.sfx('select'); return; }
-    if (e.code === 'KeyM') { state = 'map'; AudioSys.sfx('select'); return; }
-    if (e.code === 'Backquote') { debugCol = 0; debugSel = 0; state = 'debug'; AudioSys.sfx('select'); return; }
-    if (act === 'action' && !e.repeat && !fade) { interact(); return; }
+    if (UI.active()) { if (NAV.includes(act) && !repeat) UI.dialogKey(act); return; }
+    if (act === 'book') { state = 'book'; AudioSys.sfx('select'); return; }
+    if (act === 'journal') { state = 'journal'; AudioSys.sfx('select'); return; }
+    if (act === 'map') { state = 'map'; AudioSys.sfx('select'); return; }
+    if (act === 'debug') { debugCol = 0; debugSel = 0; state = 'debug'; AudioSys.sfx('select'); return; }
+    if (act === 'action' && !repeat && !fade) { interact(); return; }
     if (['left', 'right', 'up', 'down'].includes(act)) held.add(act);
+  }
+
+  /** A finger that landed on the picture instead of a button. Each
+      screen decides what a poke there means. */
+  function tapAt(x: number, y: number) {
+    if (state === 'minigame') { if (mg && mg.touch) mg.touch(x, y); return; }
+    if (state === 'title') {
+      if (!titleStarted) { doAction('action'); return; }
+      const i = UI.titleHit(x, y, hasSave());
+      if (i < 0) return;
+      titleSel = i;
+      doAction('action');
+      return;
+    }
+    if (state === 'summary') { doAction('action'); return; }
+    if (state === 'book') {
+      const i = UI.bookHit(x, y);
+      if (i >= 0) { bookSel = i; AudioSys.sfx('blip'); }
+      else state = 'play';                       // a poke off the page closes it
+      return;
+    }
+    if (state === 'journal' || state === 'map') { doAction('back'); return; }
+    if (state === 'debug') return;               // dev menu: use the buttons
+    if (UI.active()) UI.dialogTap(x, y);
+  }
+
+  function onKey(e: KeyboardEvent) {
+    if (e.repeat && state !== 'play') return;
+    // in a letters minigame the alphabet wins over everything else
+    const letters = state === 'minigame' && !!mg && mg.inputMode === 'letters';
+    const act = (letters && keyLetter(e.code)) || CODE_MAP[e.code] || SCREEN_MAP[e.code];
+    if (act) e.preventDefault();
+    wakeAudio();
+    if (act) doAction(act, e.repeat);
   }
   function onKeyUp(e: KeyboardEvent) {
     const act = CODE_MAP[e.code];
     if (act) held.delete(act);
+  }
+
+  /** The on-screen controls: same actions, arriving from a fingertip. */
+  function touchContext() {
+    const meta = mgName ? Minigames.meta(mgName) : undefined;
+    return {
+      state,
+      dialog: UI.active(),
+      keys: meta ? meta.keys : undefined,
+      back: !!(meta && meta.back),
+      letters: !!mg && mg.inputMode === 'letters',
+      phase: mg ? mg.phase : undefined,
+      musicOn: AudioSys.musicOn,
+    };
   }
 
   // ---------- boot ----------
@@ -1628,7 +1698,14 @@ export const Game = (() => {
     G = freshG();
     window.addEventListener('keydown', onKey);
     window.addEventListener('keyup', onKeyUp);
-    window.addEventListener('blur', () => held.clear());
+    window.addEventListener('blur', () => { held.clear(); Touch.clear(); });
+    Touch.attach(canvas, {
+      context: touchContext,
+      press: (act: string) => doAction(act),
+      release: (act: string) => held.delete(act),
+      tap: tapAt,
+      wake: wakeAudio,
+    });
     requestAnimationFrame(loop);
   }
 
@@ -1638,5 +1715,5 @@ export const Game = (() => {
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   window.addEventListener('load', () => Game.init());
   // dev harness hook: check.js / smoke.js reach the modules through here
-  (window as any).Starry = { Game, Maps, Entities, SpriteLib, AudioSys, UI, Minigames };
+  (window as any).Starry = { Game, Maps, Entities, SpriteLib, AudioSys, UI, Minigames, Touch };
 }

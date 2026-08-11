@@ -177,6 +177,12 @@ for (const name of gameNames) {
   check(!!meta && typeof meta.label === 'string' && meta.label.length > 0, `minigame ${name} has a label`);
   check(!!meta && Array.isArray(meta.keys) && meta.keys.length > 0, `minigame ${name} declares smoke-test keys`);
   check(!!meta && typeof meta.description === 'string' && meta.description.length > 0, `minigame ${name} has a description`);
+  // the touch controls are built from these keys, so every one of them
+  // has to be an input the on-screen buttons can actually offer
+  const known = ['up', 'down', 'left', 'right', 'action', 'back'];
+  for (const k of (meta && meta.keys) || [])
+    check(known.includes(k) || /^[a-z]$/.test(k), `minigame ${name} key "${k}" is an arrow, action, back, or a letter`);
+  check(!!meta && typeof meta.back === 'boolean', `minigame ${name} has a back flag`);
 }
 for (const n of Entities.NPCS) {
   if (n.game) check(gameNames.has(n.game), `${n.id}.game "${n.game}" is a registered minigame`);

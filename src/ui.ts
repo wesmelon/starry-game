@@ -7,6 +7,7 @@ import { AudioSys } from './audio';
 import { SpriteLib } from './sprites';
 import { Maps } from './maps';
 import { Entities } from './entities';
+import { Touch } from './touch';
 import type { GView } from './types';
 
 type Ctx = CanvasRenderingContext2D;
@@ -24,8 +25,13 @@ interface Dialog {
 
 export const UI = (() => {
 
-  const FONT = (s: number, w = 700) => `${w} ${s}px "Comic Sans MS", "Segoe UI", sans-serif`;
+  // "Chalkboard SE" is the iPad's friendliest system font — the fallback
+  // that keeps the storybook look on a tablet
+  const FONT = (s: number, w = 700) => `${w} ${s}px "Comic Sans MS", "Chalkboard SE", "Segoe UI", sans-serif`;
   const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  // size of the last frame drawn, so the tap tests below can mirror the
+  // layouts above without being handed a canvas
+  let vw = 1248, vh = 768;
 
   function rr(g: Ctx, x: number, y: number, w: number, h: number, r: number) {
     g.beginPath();
@@ -90,6 +96,22 @@ export const UI = (() => {
   }
   const active = () => !!dialog;
 
+  /** A tap while someone is talking. Plain lines turn the page wherever
+      you poke; a choice menu answers only to a poke on the menu itself
+      (so a stray tap never decides for the player) — but anywhere on
+      that little panel counts, snapping to the nearest option. */
+  function dialogTap(x: number, y: number) {
+    if (!dialog) return;
+    const d = dialog;
+    if (!d.choices) { dialogKey('action'); return; }
+    const cw = 240, ch = d.choices.length * 44 + 20;
+    const cx = vw - 140 - cw, cy = vh - 154 - ch - 10;
+    if (x < cx - 20 || x > cx + cw + 20 || y < cy - 10 || y > cy + ch + 10) return;
+    const row = Math.floor((y - cy - 12) / 44);
+    d.sel = Math.max(0, Math.min(d.choices.length - 1, row));
+    dialogKey('action');
+  }
+
   function dialogKey(act: string) {
     if (!dialog) return false;
     const d = dialog;
@@ -132,6 +154,7 @@ export const UI = (() => {
     if (!dialog) return;
     const d = dialog;
     const W = g.canvas.width, H = g.canvas.height;
+    vw = W; vh = H;
     const bx = 70, bw = W - 140, bh = 130, by = H - bh - 24;
     panel(g, bx, by, bw, bh, 'rgba(255,250,240,.96)', '#e0b8d0');
     if (d.name) {
@@ -255,8 +278,17 @@ export const UI = (() => {
   }
 
   // ---------------- title ----------------
+  /** which title option is under this point, or -1 */
+  function titleHit(x: number, y: number, hasSave: boolean) {
+    for (let i = 0; i < (hasSave ? 2 : 1); i++) {
+      const cy = vh / 2 + 60 + i * 56;
+      if (Math.abs(x - vw / 2) <= 150 && Math.abs(y - cy) <= 27) return i;
+    }
+    return -1;
+  }
   function drawTitle(g: Ctx, t: number, hasSave: boolean, sel: number, started: boolean) {
     const W = g.canvas.width, H = g.canvas.height;
+    vw = W; vh = H;
     const grad = g.createLinearGradient(0, 0, 0, H);
     grad.addColorStop(0, '#2b2440'); grad.addColorStop(0.6, '#5a4a7a'); grad.addColorStop(1, '#b87aa0');
     g.fillStyle = grad; g.fillRect(0, 0, W, H);
@@ -284,7 +316,8 @@ export const UI = (() => {
     const c = SpriteLib.chr('starry', dir, Math.floor(t * 6) % 2 + 1);
     g.drawImage(c, wx, H - 120, 48, 56);
     if (!started) {
-      if (Math.floor(t * 1.6) % 2 === 0) text(g, '— press any key —', W / 2, H / 2 + 80, 22, '#fff0f8', 'center');
+      if (Math.floor(t * 1.6) % 2 === 0)
+        text(g, Touch.on() ? '— tap to start —' : '— press any key —', W / 2, H / 2 + 80, 22, '#fff0f8', 'center');
       return;
     }
     const opts = hasSave ? ['Continue', 'New Game'] : ['New Game'];
@@ -296,7 +329,7 @@ export const UI = (() => {
       }
       text(g, o, W / 2, y, 24, i === sel ? '#b85c8a' : '#e8d8f0', 'center');
     });
-    text(g, 'arrows + E / Enter', W / 2, H - 40, 15, '#c8b8d8', 'center', 400);
+    text(g, Touch.on() ? 'tap the one you want' : 'arrows + E / Enter', W / 2, H - 40, 15, '#c8b8d8', 'center', 400);
   }
 
   // ---------------- day summary ----------------
@@ -316,16 +349,27 @@ export const UI = (() => {
     const lines = info.lines.length ? info.lines : ['A quiet little day. Those are nice too.'];
     lines.slice(0, 6).forEach((ln, i) => text(g, '· ' + ln, W / 2 - 230, 235 + i * 36, 19, '#5a4a6a'));
     if (t > 1 && Math.floor(t * 1.6) % 2 === 0)
-      text(g, 'Press E for a brand new day', W / 2, 455, 18, '#b85c8a', 'center');
+      text(g, Touch.on() ? 'Tap for a brand new day' : 'Press E for a brand new day', W / 2, 455, 18, '#b85c8a', 'center');
   }
 
   // ---------------- sticker book ----------------
+  const BOOK = { cols: 8, cell: 84, oy: 150 };
+  /** which sticker slot is under this point, or -1 */
+  function bookHit(x: number, y: number) {
+    const { cols, cell, oy } = BOOK;
+    const col = Math.floor((x - (vw / 2 - cols * cell / 2)) / cell);
+    const row = Math.floor((y - oy) / cell);
+    if (col < 0 || col >= cols || row < 0) return -1;
+    const i = row * cols + col;
+    return i < Entities.STICKERS.length ? i : -1;
+  }
   function drawBook(g: Ctx, G: { stickers: string[] }, sel: number) {
     const W = g.canvas.width, H = g.canvas.height;
+    vw = W; vh = H;
     g.fillStyle = 'rgba(40,25,50,.6)'; g.fillRect(0, 0, W, H);
     const S = Entities.STICKERS;
-    const cols = 8, cell = 84, rows = Math.ceil(S.length / cols);
-    const oy = 150;
+    const cols = BOOK.cols, cell = BOOK.cell, rows = Math.ceil(S.length / cols);
+    const oy = BOOK.oy;
     panel(g, W / 2 - 350, 50, 700, oy - 50 + rows * cell + 110, '#fff6e8', '#e0b8d0');
     text(g, '☆ My Sticker Book ☆', W / 2, 95, 30, '#b85c8a', 'center');
     const got = G.stickers;
@@ -345,7 +389,7 @@ export const UI = (() => {
     const has = got.includes(st.id);
     text(g, has ? st.name : '? ? ?', W / 2, oy + rows * cell + 28, 24, '#7a4a6a', 'center');
     text(g, st.hint, W / 2, oy + rows * cell + 62, 17, '#9a8ab8', 'center', 400);
-    text(g, 'B to close', W / 2, H - 38, 15, '#b8a8c8', 'center', 400);
+    text(g, Touch.on() ? 'tap a sticker · ✕ to close' : 'B to close', W / 2, H - 38, 15, '#b8a8c8', 'center', 400);
   }
 
   // ---------------- journal ----------------
@@ -385,7 +429,7 @@ export const UI = (() => {
         heart(g, W / 2 - 100 + i * 34, y, 11, i < full ? '#ff6f9e' : 'rgba(150,130,150,.3)');
       y += 46;
     });
-    text(g, 'J to close', W / 2, H - 38, 15, '#b8a8c8', 'center', 400);
+    text(g, Touch.on() ? 'tap ✕ to close' : 'J to close', W / 2, H - 38, 15, '#b8a8c8', 'center', 400);
   }
 
   // ---------------- area map ----------------
@@ -490,7 +534,7 @@ export const UI = (() => {
     text(g, '= you', W / 2 - 138, fy + 1, 15, '#7a6a8a', 'left', 400);
     g.fillStyle = '#ff6f9e'; g.beginPath(); g.arc(W / 2 + 22, fy, 5, 0, 7); g.fill();
     text(g, '= friends', W / 2 + 34, fy + 1, 15, '#7a6a8a', 'left', 400);
-    text(g, 'M to close', W / 2, fy + 26, 15, '#b8a8c8', 'center', 400);
+    text(g, Touch.on() ? 'tap ✕ to close' : 'M to close', W / 2, fy + 26, 15, '#b8a8c8', 'center', 400);
   }
 
   // ---------------- dev debug menu (teleport to any place or minigame) ----------------
@@ -516,13 +560,16 @@ export const UI = (() => {
         text(g, it.label, cx + 28, ry, Math.min(17, rowH - 6), active ? '#b85c8a' : '#6a5a7a', 'left');
       });
     });
-    text(g, '←→ switch list · ↑↓ select · E warp / play · ` to close', W / 2, H - 24, 15, 'rgba(255,255,255,.75)', 'center', 400);
+    text(g, Touch.on() ? 'd-pad to pick · E warp / play · ✕ to close'
+                       : '←→ switch list · ↑↓ select · E warp / play · ` to close',
+         W / 2, H - 24, 15, 'rgba(255,255,255,.75)', 'center', 400);
   }
 
   return {
-    say, choose, active, dialogKey, dialogUpdate, drawDialog,
+    say, choose, active, dialogKey, dialogTap, dialogUpdate, drawDialog,
     toast, toastUpdate, drawToasts,
     drawHUD, drawLocation, drawTint, drawTitle, drawSummary, drawBook, drawJournal, drawMap, drawDebugMenu,
+    titleHit, bookHit,
     fmtClock, DAY_NAMES,
   };
 })();

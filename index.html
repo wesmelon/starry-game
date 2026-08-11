@@ -2,7 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#2b2440">
+<!-- added to the iPad home screen, Starry runs without any browser chrome -->
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Starry">
 <title>Starry ☆ Little Days</title>
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -10,6 +16,7 @@
 <div id="wrap">
   <canvas id="game" width="1248" height="768"></canvas>
   <div id="hint">Move: Arrows / WASD &nbsp;·&nbsp; Talk / Do: E or Enter &nbsp;·&nbsp; B: Sticker Book &nbsp;·&nbsp; J: Journal &nbsp;·&nbsp; M: Map &nbsp;·&nbsp; N: Music on/off</div>
+  <div id="turn">☆ Turn your iPad sideways for a bigger Starry ☆</div>
 </div>
 <script src="dist/game.js"></script>
 </body>

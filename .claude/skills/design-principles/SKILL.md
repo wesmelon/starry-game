@@ -38,6 +38,13 @@ this is a kind game.*
 
 - Overworld: arrows/WASD walk (held keys fine), **E does everything
   else** (talk, poke, feed, ride). Don't invent new verbs or keys.
+- **Every screen is playable with fingers too** (the game runs on an
+  iPad). `src/touch.ts` draws a d-pad, an E button, and the menu
+  buttons on top of the canvas, and it can only offer the same actions
+  the keyboard sends — so a new verb, a new key, or a screen that only
+  answers to one specific key is a screen a toddler cannot use on a
+  tablet. New overlays need a tap answer too: a close button, a tap
+  target, or "tap anywhere" (see `tapAt` in main.ts).
 - Minigames: **key repeat is disabled** (`e.repeat` check in `onKey`,
   `src/main.ts`) — design for discrete taps, never hold-to-act.
 - One decision at a time: `UI.choose` menus of 2–4 options, always
@@ -113,7 +120,8 @@ and free tile characters are scarce (see `add-area`).
 
 1. Can a toddler fail or get stuck? (Must be no — check every phase.)
 2. Does every miss respond with `deny` + kind words?
-3. Is it playable with arrows + E, tap-only in minigames?
+3. Is it playable with arrows + E, tap-only in minigames — and with
+   the on-screen buttons on an iPad?
 4. Does the dialogue pass the voice rules above, read-aloud test?
 5. Do rewards fit the economy table (once-per-day gating, 1–2★)?
 6. Do visuals use the canonical palette?

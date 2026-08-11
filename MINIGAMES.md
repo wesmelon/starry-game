@@ -27,6 +27,8 @@ so there is nothing to update in `dev/`.
      minutes: 25,                       // in-game minutes spent (default 40)
      minEnergy: 10,                     // needed to start (default 15)
      keys: ['left', 'right', 'action'], // inputs the smoke test mashes
+                                        // (and the touch buttons offer)
+     back: true,                        // only if Esc / ❚❚ does something
      description: 'Catch blinking fireflies in a jar at dusk.',
    });
    ```
@@ -48,6 +50,7 @@ A minigame instance must expose (the `Minigame` interface in
 key(act: string): void;      // 'left' | 'right' | 'up' | 'down' | 'action' | 'back'
 update(dt: number): void;    // dt is seconds (~0.016)
 draw(g: CanvasRenderingContext2D): void;   // full-screen scene, canvas is 1248×768
+touch?(x: number, y: number): void;        // optional: a tap that missed the buttons
 ```
 
 and call `done(stars, perfect)` exactly once when the player leaves the
@@ -60,6 +63,25 @@ only. Key **repeat is disabled** while a minigame is open, so "hold to
 move" does not work. Design around taps: lane switching (`shells`,
 `bubblepop`), alternating mashes (`swim`), matching prompts
 (`ballet`, `balloonbop`, `veggies`), or letter prompts (`hopscotch`).
+
+**Touch (iPad) comes free** — `src/touch.ts` builds the on-screen
+buttons from your registration, so a new game is playable with fingers
+the moment it is registered:
+
+| Registered `keys` | Buttons the player gets |
+| --- | --- |
+| two side keys (`left`, `right`) | two big paddles |
+| any other arrows | the d-pad, bottom left |
+| `action` | the big E button |
+| `back: true` | a small ❚❚ button, top left |
+| `inputMode = 'letters'` | the A–Z keyboard along the bottom |
+
+The intro and result screens show one big E instead, and a tap anywhere
+on them counts as E (`BaseMinigame.touch`). Override `touch(x, y)` if
+something *inside* your game should be tappable — `ChoiceQuizMinigame`
+does it so a tap points at an answer card and a second tap on the same
+card chooses it. Keep the bottom ~200px and the bottom corners free of
+anything the player must see: that is where the buttons sit.
 
 **Rules (all games follow these):**
 
@@ -241,5 +263,10 @@ npm run check
   `freeGames`, `startFunGame(...)`, and `teaches` reference resolves to a
   registered game.
 - `dev/smoke.js` — boots the real bundle headlessly and plays **every
-  registered game to its result screen**, mashing your declared `keys`.
-  If your game can stall without input, this is what catches it.
+  registered game to its result screen**, mashing your declared `keys`
+  and poking `touch(x, y)` at random spots. If your game can stall
+  without input, this is what catches it.
+
+Then play it once in a browser, and once with the mouse-as-finger
+(Chrome DevTools device toolbar, or a real iPad) to see the on-screen
+buttons land where you expect.

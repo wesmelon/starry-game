@@ -405,5 +405,5 @@ export const AudioSys = (() => {
   function resume() { if (ctx && ctx.state === 'suspended') ctx.resume(); }
 
   return { init, play, stop, sfx, toggleMusic, resume,
-           get songName() { return songName; }, _SONGS: SONGS };
+           get songName() { return songName; }, get musicOn() { return musicOn; }, _SONGS: SONGS };
 })();

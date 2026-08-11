@@ -48,6 +48,16 @@ with N.
 - If shop: buy something, be too poor for something.
 - Critter: thought bubble when hungry; feed with and without treats.
 
+**Anything with new buttons, screens, or input**
+- Play it with fingers as well as keys: Chrome DevTools device toolbar
+  (iPad Air) is enough to turn the on-screen controls on, a real iPad
+  is better. The pointer must be emulated as touch — a mouse alone
+  never shows them.
+- Check the new screen has a tap answer (`tapAt` in main.ts) and that
+  no text a player must read hides under the bottom-corner buttons.
+- Sanity-check the wording: `Touch.on()` picks "tap" over "press" in
+  the title, book, journal, map, summary, and minigame result screens.
+
 **New save state (any new field on `G`)**
 - Simulate an old save: in the browser console run
   `s = JSON.parse(localStorage['starry-little-days'])`, delete your new

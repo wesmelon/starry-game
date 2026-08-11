@@ -56,6 +56,29 @@ browsers require a key press before sound can play).
 | N | Toggle music |
 | Esc | Close menus |
 
+## Playing on an iPad
+
+Starry plays with fingers too. Open the page on the tablet and on-screen
+controls appear by themselves — no keyboard needed:
+
+- a chunky **d-pad** in the bottom left walks Starry; slide your thumb
+  around it to change direction, corners walk diagonally
+- a big pink **E** button in the bottom right talks, pokes, feeds and
+  hops on the bike, exactly like the E key
+- the four little buttons down the right edge are the **sticker book**,
+  the **journal**, the **map** and **music on/off**
+- tap anywhere to turn a page of chatter, and tap an answer in a choice
+  menu to pick it
+- in a minigame the buttons change to suit it: two big paddles for
+  Splash Dash, a d-pad for Waltz Steps, a whole alphabet for Hopscotch
+  Hero. The first tap of the day also unlocks the sound
+- **✕** in the bottom right closes the book, the journal and the map —
+  or just tap the page beside them
+
+Hold the iPad sideways (landscape) for the biggest picture. For the
+full-screen version, tap Share → **Add to Home Screen** and start Starry
+from the home screen icon: no browser bars, just the meadow.
+
 ## A day in Starview Meadow
 
 The clock runs from 7:00am to 10:00pm (1 real second = 2 game minutes), then

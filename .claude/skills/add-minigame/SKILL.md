@@ -27,6 +27,8 @@ with a smoke-verified worked example.
      label: 'My Game',                    // menus, toasts, day summary
      energy: 10, minutes: 30, minEnergy: 10,  // defaults: 12 / 40 / 15
      keys: ['left', 'right', 'action'],   // inputs the smoke test mashes
+                                          // (and the touch buttons offer)
+     back: true,                          // only if Esc/❚❚ does something
      description: 'One line for docs.',
    });
    ```
@@ -168,6 +170,19 @@ has both a CLASS_INFO entry and a registered game of the same name.
   `onKey` then routes a–z via `keyLetter()` and your registered `keys`
   should list the letters (see `hopscotch`). In letters mode the intro/
   result screens also accept the letter `e` as the action key.
+- **Fingers get the same actions.** `src/touch.ts` builds the on-screen
+  buttons from your registration — two side keys become big paddles,
+  other arrow sets become the d-pad (bottom left), `action` becomes the
+  E button (bottom right), `back: true` adds a ❚❚ button (top left),
+  and letters mode gets the A–Z keyboard along the bottom. Intro and
+  result screens show one big E, and a tap anywhere counts as E
+  (`BaseMinigame.touch`). So: **leave the bottom ~200px and both bottom
+  corners free of anything the player must see or read.**
+- Override `touch(x, y)` to make something inside your game tappable.
+  `ChoiceQuizMinigame` does: the first tap points at a card, a second
+  tap on the same card chooses it (one tap never answers by accident).
+  Coordinates are canvas space; store the width you drew with if your
+  layout depends on it (`this.vw` in the quiz base).
 
 ## Economics & permanence
 

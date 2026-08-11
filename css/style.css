@@ -31,3 +31,52 @@ html, body {
   text-shadow: 0 1px 0 #000;
   user-select: none;
 }
+#turn { display: none; }
+
+/* ---------------------------------------------------------------
+   Tablets (an iPad is the one we aim at). Fingers do the playing,
+   so the keyboard legend goes away and the picture takes the whole
+   screen, inside the rounded corners and the home indicator.
+   --------------------------------------------------------------- */
+@media (pointer: coarse) {
+  html, body {
+    /* dvh keeps Safari's toolbars from pushing the game off-screen */
+    height: 100dvh;
+    overscroll-behavior: none;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #wrap {
+    height: 100dvh;
+    gap: 0;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+             env(safe-area-inset-bottom) env(safe-area-inset-left);
+    box-sizing: border-box;
+  }
+  #game {
+    max-width: 100%;
+    max-height: 100%;
+    border-radius: 0;
+    box-shadow: none;
+    touch-action: none;
+  }
+  #hint { display: none; }
+  /* held upright the game still plays, just smaller — so this is a
+     nudge in the empty band, never a wall */
+  @media (orientation: portrait) {
+    #turn {
+      display: block;
+      position: fixed;
+      left: 0; right: 0;
+      bottom: calc(env(safe-area-inset-bottom) + 18px);
+      text-align: center;
+      color: #b8a8d8;
+      font-size: 15px;
+      letter-spacing: .03em;
+      user-select: none;
+    }
+  }
+}

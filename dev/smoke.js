@@ -28,6 +28,8 @@ function fakeCtx(canvas) {
 function fakeCanvas(w = 300, h = 150) {
   const c = { width: w, height: h };
   c.getContext = () => fakeCtx(c);
+  // the touch controls map finger positions through this
+  c.getBoundingClientRect = () => ({ left: 0, top: 0, width: w, height: h, right: w, bottom: h });
   return c;
 }
 
@@ -37,6 +39,8 @@ const store = {};
 let rafCb = null;
 const windowStub = {
   addEventListener: (ev, fn) => { listeners[ev] = fn; },
+  // pretend to be a tablet, so the on-screen controls turn themselves on
+  matchMedia: () => ({ matches: true }),
 };
 const sandbox = {
   console, setInterval: () => 0, setTimeout: (fn) => { fn(); return 0; },
@@ -67,7 +71,7 @@ try { vm.runInContext(fs.readFileSync(bundlePath, 'utf8'), sandbox, { filename: 
 catch (e) { console.log('  FAIL  bundle threw at load: ' + e.message); process.exit(1); }
 
 // the bundle exposes its modules on window.Starry for dev tooling
-const { Maps, Entities, SpriteLib, AudioSys, Minigames, UI } = windowStub.Starry;
+const { Maps, Entities, SpriteLib, AudioSys, Minigames, UI, Touch } = windowStub.Starry;
 
 // no real audio in a stub world
 for (const k of ['init', 'play', 'stop', 'sfx', 'resume', 'toggleMusic']) AudioSys[k] = noop;
@@ -123,6 +127,8 @@ for (const name of Minigames.types()) {
       if (i % 7 === 0) mg.key(keys[i % keys.length]);
       if (i % 9 === 0) mg.key(keys[Math.floor(Math.random() * keys.length)]);
       if (i % 31 === 0) mg.key('action');
+      // toddler fingers land on the picture too, not just the buttons
+      if (i % 13 === 0) mg.touch(Math.random() * 1248, Math.random() * 768);
     }
   } catch (e) { err = e; }
   check(!err, `${name} ran without throwing` + (err ? ': ' + err.message : ''));
@@ -130,7 +136,7 @@ for (const name of Minigames.types()) {
 }
 
 // ---- boot the real game loop and mash keys for a simulated hour ----
-console.log('game loop:');
+console.log('boot:');
 try {
   listeners.load();                          // window 'load' -> Game.init()
   const frame = () => { const cb = rafCb; rafCb = null; simTime += 1 / 30; cb(simTime * 1000); };
@@ -141,6 +147,66 @@ try {
   key('Enter');                              // New Game
   for (let i = 0; i < 90; i++) frame();      // fade + Mom's welcome
   for (let i = 0; i < 10; i++) { key('Enter'); frame(); frame(); }   // skim dialogue
+
+  // ---- the on-screen controls, driven by a simulated fingertip ----
+  console.log('touch:');
+  const finger = (type, x, y, id = 1) =>
+    listeners['pointer' + type]({ pointerId: id, pointerType: 'touch', clientX: x, clientY: y, preventDefault: noop });
+  const tap = (x, y) => { finger('down', x, y); frame(); finger('up', x, y); frame(); };
+  const btn = (id) => Touch.buttons().find(b => b.id === id);
+  const tapBtn = (b) => tap(b.x + b.w / 2, b.y + b.h / 2);
+  const fits = (where) => {
+    for (const b of Touch.buttons())
+      check(b.x >= 0 && b.y >= 0 && b.x + b.w <= 1248 && b.y + b.h <= 768,
+        `touch button "${b.id}" fits on screen (${where})`);
+    Touch.draw(g);
+  };
+  // the welcome chat may still be up (or a poke may have started another)
+  for (let i = 0; i < 20 && !btn('dpad'); i++) { key('Enter'); frame(); frame(); }
+  check(Touch.on(), 'a tablet gets the on-screen controls');
+  check(!!btn('dpad') && !!btn('action'), 'walking around shows a d-pad and an E button');
+  fits('walking around');
+  const book = btn('book');
+  check(!!book, 'walking around shows the sticker book button');
+  if (book) tapBtn(book);
+  check(!!btn('close'), 'the sticker book button opens the book, which has a ✕');
+  fits('sticker book');
+  const close = btn('close');
+  if (close) tapBtn(close);
+  check(!!btn('dpad'), '✕ closes the book and hands the world back');
+  // a thumb held on the pad walks, and sliding it steers without lifting
+  const pad = btn('dpad');
+  if (pad) {
+    const cx = pad.x + pad.w / 2, cy = pad.y + pad.h / 2;
+    finger('down', cx, cy + pad.h * 0.4);
+    for (let i = 0; i < 30; i++) frame();
+    finger('move', cx + pad.w * 0.4, cy);
+    for (let i = 0; i < 30; i++) frame();
+    finger('up', cx + pad.w * 0.4, cy);
+    frame();
+  }
+  tap(624, 300);                             // a poke at the picture itself
+  frame();
+  fits('after a walk and a poke');
+  // a thumb parked on the pad must not leak into a screen that opens on
+  // top of it (second finger taps the book button meanwhile)
+  const pad2 = btn('dpad');
+  if (pad2) {
+    const px = pad2.x + pad2.w / 2, py = pad2.y + pad2.h * 0.88;
+    finger('down', px, py, 3);
+    for (let i = 0; i < 10; i++) frame();
+    const b2 = btn('book');
+    if (b2) tapBtn(b2);
+    for (let i = 0; i < 30; i++) frame();
+    check(!!btn('close'), 'the book still opens with a thumb on the d-pad');
+    const c2 = btn('close');
+    if (c2) tapBtn(c2);
+    finger('up', px, py, 3);
+    frame();
+    check(!!btn('dpad'), 'and the world comes back afterwards');
+  }
+
+  console.log('game loop:');
   const codes = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
   for (let i = 0; i < 3600; i++) {           // ~2 game hours of toddling
     const c = codes[Math.floor(Math.random() * 4)];

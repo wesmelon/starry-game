@@ -1,5 +1,6 @@
 import { AudioSys } from '../audio';
 import { SpriteLib } from '../sprites';
+import { Touch } from '../touch';
 import type { Minigame, MinigameDone, MinigameInputMode } from '../types';
 
 export type { Minigame, MinigameDone, MinigameInputMode };
@@ -21,8 +22,13 @@ export interface MinigameMeta {
   /** minimum energy needed to start (default 15) */
   minEnergy: number;
   /** inputs the headless smoke test mashes to finish the game;
-      list the keys your handleInput() actually reacts to */
+      list the keys your handleInput() actually reacts to. The touch
+      controls are laid out from this too: two side keys become big
+      paddles, four become a d-pad. */
   keys: string[];
+  /** the game does something useful with 'back' (Esc / the touch pause
+      button) — Roller Lab's pause menu, for instance (default false) */
+  back: boolean;
   /** one-line description for docs and future tooling */
   description: string;
 }
@@ -56,7 +62,9 @@ export interface QuizQuestion {
   [extra: string]: any;
 }
 
-export const FONT = (s: number, w = 700) => `${w} ${s}px "Comic Sans MS", "Segoe UI", sans-serif`;
+// "Chalkboard SE" is the iPad's friendliest system font — the fallback
+// that keeps the storybook look on a tablet
+export const FONT = (s: number, w = 700) => `${w} ${s}px "Comic Sans MS", "Chalkboard SE", "Segoe UI", sans-serif`;
 
 export function rr(g: Ctx, x: number, y: number, w: number, h: number, r: number) {
   g.beginPath();
@@ -110,7 +118,8 @@ export function resultScreen(g: Ctx, W: number, H: number, title: string, sub: s
   label(g, title, W / 2, H / 2 - 95, 34, '#b85c8a');
   drawStars(g, W / 2, H / 2, stars, t);
   label(g, sub, W / 2, H / 2 + 70, 19, '#7a6a8a');
-  if (t > 1.2 && Math.floor(t * 2) % 2 === 0) label(g, 'Press E to finish', W / 2, H / 2 + 112, 16, '#9a8ab8');
+  if (t > 1.2 && Math.floor(t * 2) % 2 === 0)
+    label(g, Touch.on() ? 'Tap to finish' : 'Press E to finish', W / 2, H / 2 + 112, 16, '#9a8ab8');
 }
 export function pickN<T>(arr: T[], n: number): T[] {
   const pool = arr.slice(), out = [];
@@ -142,6 +151,12 @@ export class BaseMinigame {
     if (this.phase === 'result' && menuAction && this.rt > 1) { this.done(this.stars, this.perfect); return; }
     this.handleInput(act);
   }
+  /** A finger tap that missed the on-screen buttons. The intro and the
+      result screen answer to a tap anywhere, so a toddler poking at the
+      picture is never stuck. Games with tappable things override this. */
+  touch(_x: number, _y: number) {
+    if (this.phase === 'intro' || this.phase === 'result') this.key('action');
+  }
   start() {
     this.phase = 'play';
     AudioSys.sfx('confirm');
@@ -171,9 +186,12 @@ export class ChoiceQuizMinigame extends BaseMinigame {
   fb: number;
   fbGood: boolean;
   q: QuizQuestion | null;
+  /** canvas width of the last frame drawn — the tap test needs it */
+  vw: number;
   constructor(done: MinigameDone, cfg: QuizCfg) {
     super(done);
     this.cfg = cfg;
+    this.vw = 1248;
     this.rounds = cfg.rounds || 5;
     this.round = 0;
     this.score = 0;
@@ -217,8 +235,31 @@ export class ChoiceQuizMinigame extends BaseMinigame {
       this.newQuestion();
     }
   }
+  /** which answer card is under this point, or -1 */
+  optionAt(x: number, y: number) {
+    const w = this.cfg.cardW || 190, h = this.cfg.cardH || 230;
+    const gap = this.cfg.cardGap || 230, top = this.cfg.cardY || 230;
+    for (let i = 0; i < 3; i++) {
+      const cx = this.vw / 2 + (i - 1) * gap - w / 2;
+      const cy = top + (i === this.sel ? -12 : 0);
+      if (x >= cx && x <= cx + w && y >= cy && y <= cy + h) return i;
+    }
+    return -1;
+  }
+  /** Tap a card to point at it, tap it again to say "that one!" — one
+      tap never answers by accident. */
+  touch(x: number, y: number) {
+    if (this.phase !== 'play') { super.touch(x, y); return; }
+    if (this.fb > 0 || !this.q) return;
+    const i = this.optionAt(x, y);
+    if (i < 0) return;
+    if (i === this.sel) { this.handleInput('action'); return; }
+    this.sel = i;
+    AudioSys.sfx('blip');
+  }
   draw(g: Ctx) {
     const W = g.canvas.width, H = g.canvas.height;
+    this.vw = W;
     this.drawBackground(g, W, H);
     if (this.phase === 'intro') { this.drawIntro(g, W, H); return; }
     if (this.phase === 'result') {

@@ -1,4 +1,5 @@
 import { AudioSys } from '../audio';
+import { Touch } from '../touch';
 import { BaseMinigame, label, panel, resultScreen, rr, sprite, starPath, type Ctx, type MinigameDone } from './shared';
 
 /* ================= CITY : Roller Lab ================= */
@@ -546,7 +547,8 @@ export class RollerLabMinigame extends BaseMinigame {
     label(g, progress + 'Stars ' + this.starsGot + '/' + this.starsTotal + (this.hasKey ? '   ·   key!' : ''), W / 2, 103, 20, '#b85c8a');
     this.drawGrid(g, this.grid, W / 2, 176, true);
     if (this.msgT > 0) label(g, this.msg, W / 2, H - 78, 24, '#5a4a6a');
-    label(g, '← → scoot · ↑ hop · ↓ fall fast · E brake · Esc pause', W / 2, H - 38, 18, '#7a6a8a');
+    label(g, '← → scoot · ↑ hop · ↓ fall fast · E brake · ' + (Touch.on() ? '❚❚ pause' : 'Esc pause'),
+      W / 2, H - 38, 18, '#7a6a8a');
   }
   drawPauseOverlay(g: Ctx, W: number, H: number) {
     g.fillStyle = 'rgba(60,40,70,.45)'; g.fillRect(0, 0, W, H);

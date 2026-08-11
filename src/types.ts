@@ -96,8 +96,14 @@ export type MinigameInputMode = 'actions' | 'letters';
 /** What the game loop needs from a running minigame. */
 export interface Minigame {
   inputMode?: MinigameInputMode;
+  /** BaseMinigame's phase — the touch controls lay themselves out
+      around it (an intro screen only needs the big E button). */
+  phase?: string;
   update(dt: number): void;
   draw(g: CanvasRenderingContext2D): void;
   key(act: string): void;
+  /** a finger tap at canvas coordinates, when it missed every
+      on-screen button (see src/touch.ts) */
+  touch?(x: number, y: number): void;
 }
 export type MinigameDone = (stars: number, perfect: boolean) => void;

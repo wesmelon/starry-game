@@ -25,6 +25,12 @@ modules for console debugging.
   fail states, misses get a gentle chime and encouraging words, timeouts
   move the player forward, every state has an exit. Key repeat is OFF in
   minigames: design for taps, never holds.
+- **Keys and fingers stay in step.** The game is played on an iPad as
+  well as a keyboard: both go through `doAction()` in main.ts, and
+  `src/touch.ts` draws the on-screen buttons for whatever the current
+  screen accepts. A new key needs a button; a new screen needs a tap
+  answer (`tapAt`); a new minigame gets its buttons from `meta.keys`.
+  Keep the bottom corners of any new screen free — buttons live there.
 - **Save keys are forever.** NPC ids, sticker ids, `funReward`/game ids
   live in `localStorage` saves — never rename or reuse. Any new field on
   `G` goes in BOTH `freshG()` and the old-save defaults in `load()`

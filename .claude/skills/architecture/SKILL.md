@@ -22,7 +22,8 @@ validators. No runtime dependencies.
 | `maps.ts` | `Maps` | map grids (`DATA`), solidity (`SOLID`), doors (`DOORS`), bus links (`LINKS`), warp resolution (`init()`/`warpAt`) |
 | `entities.ts` | `Entities` | `NPCS` (schedules + dialogue), `ANIMALS`, `STICKERS`, `SHOP_ITEMS`, `SKILLS` |
 | `minigames.ts` + `minigames/` | `Minigames` | registry (`register(name, Ctor, meta)`) in `minigames.ts`; one module per game in `src/minigames/<id>.ts`; shared bases + drawing helpers in `src/minigames/shared.ts` |
-| `ui.ts` | `UI` | dialogue boxes, HUD, toasts, title, sticker book, journal, M-key map, day/night tint |
+| `ui.ts` | `UI` | dialogue boxes, HUD, toasts, title, sticker book, journal, M-key map, day/night tint, and the tap tests that mirror those layouts (`dialogTap`, `bookHit`, `titleHit`) |
+| `touch.ts` | `Touch` | the on-screen controls for tablets: button layout per screen, pointer plumbing, drawing. A **leaf module** — it imports nothing, so `ui.ts` and the minigames can call `Touch.on()` for "tap" vs "press" wording without a cycle |
 | `main.ts` | `Game` | the game loop, world sim, save/load, interactions, play animations, input |
 
 Modules never reach into each other's internals; everything crosses
@@ -43,8 +44,25 @@ active `mg` object; `summary` is the end-of-day screen; `debug` is the
 backtick-triggered dev warp menu (teleport to any map via
 `Maps.entryPoint()`, or launch any minigame directly, bypassing
 energy/star economics — see `debugWarpTo`/`debugPlayGame` in main.ts).
-Input arrives via `onKey`, which normalizes keys to
-`left/right/up/down/action/back` (`CODE_MAP`).
+## Input (keys and fingers)
+
+Both input paths funnel into **one** function, `doAction(act, repeat)`
+in main.ts. `act` is `left | right | up | down | action | back`
+(`CODE_MAP`), a screen action `book | journal | map | music | debug`
+(`SCREEN_MAP`), or a single letter for a `inputMode = 'letters'`
+minigame. `onKey` maps a `KeyboardEvent` to one and calls it; the
+touch layer calls the same thing with `press`/`release` (held
+directions land in the `held` set, exactly like keys).
+
+`Touch.attach(canvas, handlers)` in `init()` wires pointer events to
+`doAction`, plus `tapAt(x, y)` for taps that miss every button — those
+are routed per screen (a dialogue page turn, a sticker, a title
+option, or `mg.touch()`). The buttons themselves are rebuilt from
+`touchContext()` whenever the screen changes, and the on-screen layer
+turns itself on when `matchMedia('(pointer: coarse)')` matches or the
+first finger lands, so desktop play is untouched. `Touch.sync()` runs
+each frame so a thumb resting on the d-pad keeps walking across a
+warp (the touch answer to key auto-repeat).
 
 ## The tile-character registry
 
@@ -118,7 +136,11 @@ also available in a real browser console.
   ui.ts). A 6th friend needs a layout change. Skills section is full at
   4 (rows of 62px).
 - **Canvas is fixed 1248×768** (index.html); every screen hardcodes
-  those proportions.
+  those proportions. The browser scales it to fit (`aspect-ratio` +
+  `max-width/height` in css/style.css), so on an iPad it letterboxes
+  into ~1164×716 CSS px. The touch buttons are drawn in the same
+  1248×768 space and scale with it — never size a control in CSS
+  pixels, and keep the bottom corners free in new screens.
 - Day runs 7:00–22:00 game time (`DAY_START`/`DAY_END` in main.ts),
   1 real second = 2 game minutes.
 
