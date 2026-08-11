@@ -61,8 +61,13 @@ browsers require a key press before sound can play).
 Starry plays with fingers too. Open the page on the tablet and on-screen
 controls appear by themselves — no keyboard needed:
 
-- a chunky **d-pad** in the bottom left walks Starry; slide your thumb
-  around it to change direction, corners walk diagonally
+- **tap where you want to go** and Starry toddles there by herself. A
+  little pink ring shows the spot. Tap a person, a critter or the bike
+  and she walks over and says hello all on her own — she follows them if
+  they wander off
+- a chunky **d-pad** in the bottom left walks Starry the careful way;
+  slide your thumb around it to change direction, corners walk
+  diagonally. Touching the d-pad always takes over from a tap-walk
 - a big pink **E** button in the bottom right talks, pokes, feeds and
   hops on the bike, exactly like the E key
 - the four little buttons down the right edge are the **sticker book**,

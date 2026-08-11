@@ -418,7 +418,7 @@ export const Game = (() => {
     return { x: cands[cands.length - 1][0], y: cands[cands.length - 1][1] };
   }
   function startAnim(type: string, f: { x: number; y: number }, dur: number, after?: () => void) {
-    held.clear();
+    dropInput();
     player.moving = false;
     anim = { type, t: 0, dur, tx: f.x, ty: f.y, ox: player.x, oy: player.y, after, fired: {} };
   }
@@ -542,6 +542,12 @@ export const Game = (() => {
   }
 
   // ---------- interaction ----------
+  // tiles that answer to an E press — the floating hint bubble and
+  // tap-to-go both read these, so they always agree about what is worth
+  // walking over to
+  const POKE_TILES = 'bvyQdgwhFYJ@I*&UVZ]9${♨';
+  const STAND_TILES = '*&UZ$';        // ...and these work from on top
+
   const FLAVOR: Record<string, string[]> = {
     k: ['Something smells yummy in the kitchen.'],
     m: ['So many picture books and bright little things!'],
@@ -954,8 +960,99 @@ export const Game = (() => {
     }
   }
 
+  // ---------- tap to walk ----------
+  // On a tablet you point at where you want to go and Starry toddles
+  // there by herself. She slides along whatever she bumps into, does the
+  // thing when she arrives, and gives up after a few seconds rather than
+  // pushing at a wall forever. Any other input calls her off, so a
+  // finger on the d-pad always wins.
+  /** Who the finger was pointing at, if anyone — Starry follows them, so
+      a wandering Mrs. Honey is still there when she arrives. */
+  type WalkTarget = { kind: 'npc' | 'animal'; id: string } | { kind: 'bike' } | null;
+  interface WalkGoal {
+    x: number; y: number;         // where the finger landed, in tiles
+    t: number;                    // how long she has been walking
+    checkT: number;               // time since the last "am I getting anywhere?"
+    px: number; py: number;       // where she was at that check
+    poke: boolean;                // press E on arrival
+    target: WalkTarget;
+  }
+  let walk: WalkGoal | null = null;
+  const WALK_GIVE_UP = 8;         // seconds before she just stands still
+  const WALK_STUCK = 0.4;         // ...or this long without making progress
+
+  function stopWalking() { walk = null; }
+  function walkToward(x: number, y: number) {
+    const aim = aimAt(x, y);
+    walk = { x, y, t: 0, checkT: 0, px: player.x, py: player.y, poke: aim.poke, target: aim.target };
+    sparkles(x, y);               // a little "here?" twinkle where she is headed
+  }
+  /** What did that finger mean? Generous on purpose: a toddler aiming at
+      Mrs. Honey should not have to hit her exactly, so anywhere within
+      about a sprite counts as "go and say hello". */
+  const AIM = 1.25;
+  function aimAt(x: number, y: number): { poke: boolean; target: WalkTarget } {
+    for (const n of Entities.NPCS) {
+      const ns = npcState[n.id];
+      if (ns && ns.map === player.map && Math.hypot(ns.x - x, ns.y - y) < AIM)
+        return { poke: true, target: { kind: 'npc', id: n.id } };
+    }
+    for (const s of animState)
+      if (s.a.map === player.map && Math.hypot(s.x - x, s.y - y) < AIM)
+        return { poke: true, target: { kind: 'animal', id: s.a.id } };
+    if (bike.map === player.map && Math.hypot(bike.x - x, bike.y - y) < AIM)
+      return { poke: true, target: { kind: 'bike' } };
+    const ch = Maps.tileAt(player.map, Math.floor(x), Math.floor(y));
+    return { poke: POKE_TILES.includes(ch) || STAND_TILES.includes(ch) || !!FLAVOR[ch], target: null };
+  }
+  /** Where the thing she is chasing is right now, if it is still about. */
+  function targetSpot(t: WalkTarget): { x: number; y: number } | null {
+    if (!t) return null;
+    if (t.kind === 'bike') return bike.map === player.map ? { x: bike.x, y: bike.y } : null;
+    if (t.kind === 'npc') {
+      const ns = npcState[t.id];
+      return ns && ns.map === player.map ? { x: ns.x, y: ns.y } : null;
+    }
+    const s = animState.find(a => a.a.id === t.id);
+    return s && s.a.map === player.map ? { x: s.x, y: s.y } : null;
+  }
+  /** One step of the walk; returns the direction to push this frame. */
+  function walkStep(dt: number) {
+    const w = walk!;
+    const none = { dx: 0, dy: 0 };
+    w.t += dt;
+    // keep the goal on whoever she is going to see, even as they potter about
+    const spot = targetSpot(w.target);
+    if (spot) { w.x = spot.x; w.y = spot.y; }
+    const dx = w.x - player.x, dy = w.y - player.y;
+    const dist = Math.hypot(dx, dy);
+    // stop a little short of a thing, so she is beside it and can face it
+    if (dist < (w.poke ? 0.85 : 0.25)) { arrive(w); return none; }
+    if (w.t > WALK_GIVE_UP) { stopWalking(); return none; }
+    // a wall she cannot get around: arrive where she is, kindly
+    w.checkT += dt;
+    if (w.checkT > WALK_STUCK) {
+      const moved = Math.hypot(player.x - w.px, player.y - w.py);
+      w.checkT = 0; w.px = player.x; w.py = player.y;
+      if (moved < 0.06) { arrive(w); return none; }
+    }
+    return { dx: dx / dist, dy: dy / dist };
+  }
+  function arrive(w: WalkGoal) {
+    stopWalking();
+    if (!w.poke) return;
+    // look at what she came for, then do exactly what E does
+    const dx = w.x - player.x, dy = w.y - player.y;
+    if (Math.abs(dx) > 0.15 || Math.abs(dy) > 0.15)
+      player.dir = Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
+    if (!fade && !anim) interact();
+  }
+
   // ---------- movement ----------
   const held = new Set<string>();
+  /** Let go of everything: held keys and any tap-to-walk goal. Used
+      wherever the world changes under the player (a warp, a cutscene). */
+  function dropInput() { held.clear(); stopWalking(); }
   function moveDir() {
     let dx = 0, dy = 0;
     if (held.has('left')) dx -= 1;
@@ -976,7 +1073,9 @@ export const Game = (() => {
     return false;
   }
   function updatePlayer(dt: number) {
-    const { dx, dy } = moveDir();
+    let { dx, dy } = moveDir();
+    if (dx || dy) stopWalking();            // a thumb on the d-pad takes over
+    else if (walk) ({ dx, dy } = walkStep(dt));
     const speed = (player.riding ? 7.0 : player.swimming ? 2.6 : G.energy < 20 ? 2.4 : 4.0) * dt;
     player.moving = !!(dx || dy);
     if (player.moving) {
@@ -1019,7 +1118,7 @@ export const Game = (() => {
     }
   }
   function doWarp(w: Warp, carryBike = false) {
-    held.clear();
+    dropInput();
     fadeTo(() => {
       player.map = w.map;
       player.x = w.x + 0.5;
@@ -1039,7 +1138,7 @@ export const Game = (() => {
   function debugWarpTo(mapId: string) {
     const e = Maps.entryPoint(mapId);
     if (!e) return;
-    held.clear();
+    dropInput();
     state = 'play';
     AudioSys.sfx('select');
     fadeTo(() => {
@@ -1309,6 +1408,17 @@ export const Game = (() => {
         }
       }
     }
+    // where a finger asked Starry to go — a soft ring on the ground,
+    // under everyone's feet
+    if (walk) {
+      const mx = walk.x * T - cam.x, my = walk.y * T - cam.y;
+      const pulse = 1 + Math.sin(time * 6) * 0.12;
+      ctx.strokeStyle = 'rgba(255,183,210,.85)';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(mx, my, 16 * pulse, 8 * pulse, 0, 0, 7); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,214,232,.35)';
+      ctx.beginPath(); ctx.ellipse(mx, my, 11 * pulse, 5.5 * pulse, 0, 0, 7); ctx.fill();
+    }
     // toys Starry bought sit out on her bedroom floor
     if (player.map === 'home' && G.toys.length) {
       const TOY_SPOTS: Record<string, [number, number]> = { teddy: [2.4, 3.6], froggy: [3.4, 4.3], bball: [2.2, 5.0], storybook: [3.7, 3.3] };
@@ -1356,8 +1466,8 @@ export const Game = (() => {
       const f = facingTile();
       const ch = Maps.tileAt(player.map, f.x, f.y);
       const here = Maps.tileAt(player.map, Math.floor(player.x), Math.floor(player.y - 0.15));
-      if (npc || animalNear() || bikeNear() || 'bvyQdgwhFYJ@I*&UVZ]9${♨'.includes(ch) ||
-          '*&UZ$'.includes(here) || FLAVOR[ch]) {
+      if (npc || animalNear() || bikeNear() || POKE_TILES.includes(ch) ||
+          STAND_TILES.includes(here) || FLAVOR[ch]) {
         const bx = player.x * T - cam.x, by = (player.y - 1) * T - cam.y - 46;
         ctx.fillStyle = 'rgba(255,250,240,.92)';
         ctx.beginPath(); ctx.arc(bx, by, 13, 0, 7); ctx.fill();
@@ -1648,7 +1758,16 @@ export const Game = (() => {
     }
     if (state === 'journal' || state === 'map') { doAction('back'); return; }
     if (state === 'debug') return;               // dev menu: use the buttons
-    if (UI.active()) UI.dialogTap(x, y);
+    if (UI.active()) { UI.dialogTap(x, y); return; }
+    // a poke at the world itself: go there. The nudge downward aims at
+    // the ground under whoever was tapped, not at their hat.
+    if (anim || fade) return;
+    const cam = camera();
+    const wx = (x + cam.x) / T, wy = (y + 14 + cam.y) / T;
+    if (wx < 0 || wy < 0) return;
+    const size = Maps.size(player.map);
+    if (wx > size.w || wy > size.h) return;
+    walkToward(wx, wy);
   }
 
   function onKey(e: KeyboardEvent) {
@@ -1698,7 +1817,7 @@ export const Game = (() => {
     G = freshG();
     window.addEventListener('keydown', onKey);
     window.addEventListener('keyup', onKeyUp);
-    window.addEventListener('blur', () => { held.clear(); Touch.clear(); });
+    window.addEventListener('blur', () => { dropInput(); Touch.clear(); });
     Touch.attach(canvas, {
       context: touchContext,
       press: (act: string) => doAction(act),
@@ -1709,7 +1828,17 @@ export const Game = (() => {
     requestAnimationFrame(loop);
   }
 
-  return { init };
+  /** A read-only look at the live world for dev/smoke.js and the browser
+      console — never used by the game itself. */
+  function peek() {
+    return {
+      state, game: mgName, map: player.map,
+      x: player.x, y: player.y, dir: player.dir,
+      walking: !!walk, talking: UI.active(),
+    };
+  }
+
+  return { init, peek };
 })();
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {

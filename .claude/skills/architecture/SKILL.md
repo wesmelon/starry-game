@@ -57,7 +57,17 @@ directions land in the `held` set, exactly like keys).
 `Touch.attach(canvas, handlers)` in `init()` wires pointer events to
 `doAction`, plus `tapAt(x, y)` for taps that miss every button — those
 are routed per screen (a dialogue page turn, a sticker, a title
-option, or `mg.touch()`). The buttons themselves are rebuilt from
+option, or `mg.touch()`). In the `play` state a miss means "go there":
+`tapAt` un-projects through `camera()` into tile space and calls
+`walkToward`, which sets the `walk` goal that `updatePlayer` steers by
+(grep `tap to walk` in main.ts). `aimAt` decides whether the tap meant a
+thing rather than a patch of floor — within `AIM` tiles of an NPC,
+critter or the bike it stores a `WalkTarget`, so `walkStep` re-aims at
+them as they potter about and `arrive` faces them and calls `interact()`.
+Held directions always win (`updatePlayer` drops the goal), and the walk
+ends on arrival, on a stuck check, or after `WALK_GIVE_UP` seconds —
+never a toddler shoving a wall forever. `dropInput()` clears keys and
+the goal together wherever the world changes (warp, cutscene, blur). The buttons themselves are rebuilt from
 `touchContext()` whenever the screen changes, and the on-screen layer
 turns itself on when `matchMedia('(pointer: coarse)')` matches or the
 first finger lands, so desktop play is untouched. `Touch.sync()` runs

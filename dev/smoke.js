@@ -71,7 +71,7 @@ try { vm.runInContext(fs.readFileSync(bundlePath, 'utf8'), sandbox, { filename: 
 catch (e) { console.log('  FAIL  bundle threw at load: ' + e.message); process.exit(1); }
 
 // the bundle exposes its modules on window.Starry for dev tooling
-const { Maps, Entities, SpriteLib, AudioSys, Minigames, UI, Touch } = windowStub.Starry;
+const { Game, Maps, Entities, SpriteLib, AudioSys, Minigames, UI, Touch } = windowStub.Starry;
 
 // no real audio in a stub world
 for (const k of ['init', 'play', 'stop', 'sfx', 'resume', 'toggleMusic']) AudioSys[k] = noop;
@@ -204,6 +204,36 @@ try {
     finger('up', px, py, 3);
     frame();
     check(!!btn('dpad'), 'and the world comes back afterwards');
+  }
+
+  // ---- tap the world: Starry walks there, and always stops walking ----
+  // (a toddler poking the screen must never leave her shoving a wall)
+  let started = 0, walked = 0;
+  for (const [tx, ty] of [[760, 404], [500, 330], [700, 250], [420, 470], [820, 300]]) {
+    const from = Game.peek();
+    tap(tx, ty);
+    if (!Game.peek().walking) continue;         // that poke hit scenery off the map
+    started++;
+    let stopped = false;
+    for (let i = 0; i < 600 && !stopped; i++) { frame(); stopped = !Game.peek().walking; }
+    check(stopped, `tap-to-walk at ${tx},${ty} finishes instead of pushing forever`);
+    const now = Game.peek();
+    if (now.map === from.map && Math.hypot(now.x - from.x, now.y - from.y) > 0.2) walked++;
+    // she may have arrived at something chatty — hear it out
+    for (let i = 0; i < 40 && Game.peek().talking; i++) { key('Enter'); frame(); frame(); }
+  }
+  check(started > 0, 'a poke at the world starts Starry walking');
+  check(walked > 0, 'and she actually gets somewhere');
+  check(!!btn('dpad'), 'the d-pad is still there after walking about');
+  // the d-pad must win over a walk in progress
+  tap(760, 404);
+  const pad3 = btn('dpad');
+  if (pad3 && Game.peek().walking) {
+    finger('down', pad3.x + pad3.w / 2, pad3.y + pad3.h * 0.88, 4);
+    frame();
+    check(!Game.peek().walking, 'a thumb on the d-pad calls off a tap-to-walk');
+    finger('up', pad3.x + pad3.w / 2, pad3.y + pad3.h * 0.88, 4);
+    frame();
   }
 
   console.log('game loop:');

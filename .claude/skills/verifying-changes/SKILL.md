@@ -58,6 +58,14 @@ with N.
 - Sanity-check the wording: `Touch.on()` picks "tap" over "press" in
   the title, book, journal, map, summary, and minigame result screens.
 
+**New interactable, NPC, or critter — check it by tap too**
+- Tap it from across the room: Starry should walk over and do the E
+  thing on arrival, following it if it wanders (`aimAt` / `WalkTarget`
+  in main.ts). Tapping the floor beside it should just walk there.
+- Tap somewhere unreachable (behind a wall, across water): she must
+  give up and stand still, never jitter against the wall. `dev/smoke.js`
+  asserts the walk always terminates, but the *feel* needs eyes.
+
 **New save state (any new field on `G`)**
 - Simulate an old save: in the browser console run
   `s = JSON.parse(localStorage['starry-little-days'])`, delete your new

@@ -24,6 +24,8 @@ export interface TouchButton {
   glyph?: string;
   /** held (walking) rather than tapped (menus, minigames) */
   hold?: boolean;
+  /** pink face instead of cream — for buttons that sit on light panels */
+  warm?: boolean;
 }
 
 /** What main.ts tells us about the moment, so we can lay out the right
@@ -57,6 +59,8 @@ export const Touch = (() => {
   // ---------- looks ----------
   const FACE = 'rgba(255,250,240,.80)';
   const FACE_DOWN = 'rgba(255,183,210,.95)';
+  const WARM = 'rgba(255,183,210,.94)';        // reads on cream panels
+  const WARM_DOWN = 'rgba(255,143,184,.98)';
   const RING = 'rgba(184,92,138,.45)';
   const GLYPH = '#b85c8a';
   const GLYPH_DOWN = '#7a3a5a';
@@ -73,8 +77,10 @@ export const Touch = (() => {
     const r = 122, cx = 30 + r, cy = ch - 38 - r;
     return { id: 'dpad', act: 'dpad', kind: 'dpad', x: cx - r, y: cy - r, w: r * 2, h: r * 2, hold };
   }
+  // The E button is pink-faced: cream would vanish against the cream
+  // panels it often sits on (quiz cards, the speech box).
   function actionBtn(cx: number, cy: number, r = 74): TouchButton {
-    return { id: 'action', act: 'action', kind: 'round', x: cx - r, y: cy - r, w: r * 2, h: r * 2, glyph: 'E' };
+    return { id: 'action', act: 'action', kind: 'round', x: cx - r, y: cy - r, w: r * 2, h: r * 2, glyph: 'E', warm: true };
   }
   function round(id: string, act: string, cx: number, cy: number, r: number, glyph: string): TouchButton {
     return { id, act, kind: 'round', x: cx - r, y: cy - r, w: r * 2, h: r * 2, glyph };
@@ -378,18 +384,20 @@ export const Touch = (() => {
       if (b.kind === 'dpad') { drawDpad(g, b); continue; }
       if (b.kind === 'round') {
         g.beginPath(); g.arc(cx, cy, b.w / 2, 0, 7);
-        g.fillStyle = pressed ? FACE_DOWN : FACE; g.fill();
+        g.fillStyle = b.warm ? (pressed ? WARM_DOWN : WARM) : (pressed ? FACE_DOWN : FACE);
+        g.fill();
         g.strokeStyle = RING; g.lineWidth = 3; g.stroke();
       } else {
         plate(g, b.x, b.y, b.w, b.h, b.kind === 'key' ? 12 : 26, pressed);
       }
       const size = b.kind === 'key' ? 34 : b.kind === 'wide' ? 60 : Math.round(b.w * 0.42);
+      const dark = pressed || !!b.warm;
       if (b.glyph === 'book') bookGlyph(g, cx, cy, pressed);
       else if (b.glyph === 'heart') heartGlyph(g, cx, cy, pressed);
       else if (b.glyph === 'map') mapGlyph(g, cx, cy, pressed);
       else if (b.glyph === 'mute') muteGlyph(g, cx, cy, pressed);
-      else if (b.glyph === '♪') glyphText(g, '♪', cx, cy, 30, pressed);
-      else if (b.glyph) glyphText(g, b.glyph, cx, cy + (b.kind === 'wide' ? 0 : 2), size, pressed);
+      else if (b.glyph === '♪') glyphText(g, '♪', cx, cy, 30, dark);
+      else if (b.glyph) glyphText(g, b.glyph, cx, cy + (b.kind === 'wide' ? 0 : 2), size, dark);
     }
     g.restore();
   }

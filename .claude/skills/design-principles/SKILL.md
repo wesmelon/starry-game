@@ -38,6 +38,11 @@ this is a kind game.*
 
 - Overworld: arrows/WASD walk (held keys fine), **E does everything
   else** (talk, poke, feed, ride). Don't invent new verbs or keys.
+  Fingers get the same two verbs: the d-pad walks, and a tap on the
+  world walks there — a tap on a person, critter or the bike walks over
+  and does the E thing on arrival. Anything new that E can do is
+  therefore reachable by tap for free; anything reachable *only* by
+  standing in an exact spot is not.
 - **Every screen is playable with fingers too** (the game runs on an
   iPad). `src/touch.ts` draws a d-pad, an E button, and the menu
   buttons on top of the canvas, and it can only offer the same actions
