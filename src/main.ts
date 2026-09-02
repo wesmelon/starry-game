@@ -13,6 +13,8 @@ import { UI } from './ui';
 import type { ChoiceOpt } from './ui';
 import type { Animal, Dir, Minigame, Npc, Warp } from './types';
 
+type OutfitId = 'default' | 'star' | 'cloud' | 'berry' | 'meadow' | 'rainbow';
+interface OutfitStyle { pal: Record<string, string>; pattern?: string; }
 interface GState {
   day: number; tmin: number; stars: number; energy: number;
   skills: Record<string, number>;
@@ -27,6 +29,7 @@ interface GState {
   counts: Record<string, number>;
   fun: Record<string, number>;
   flags: Record<string, boolean>;
+  outfit: OutfitId;
 }
 interface NpcState {
   map: string; x: number; y: number; dir: Dir;
@@ -87,6 +90,7 @@ export const Game = (() => {
       talked: {}, counts: { school: 0, swim: 0, ballet: 0, art: 0 },
       fun: {},
       flags: {},
+      outfit: 'default',
     };
   }
   function dow() { return (G.day - 1) % 7; }      // 0 = Monday
@@ -134,6 +138,7 @@ export const Game = (() => {
       G.done = Object.assign({ school: false, swim: false, ballet: false, art: false }, raw.G.done);
       G.counts = Object.assign({ school: 0, swim: 0, ballet: 0, art: 0 }, raw.G.counts);
       if (!Array.isArray(G.toys)) G.toys = [];
+      if (!outfitStyle(G.outfit)) G.outfit = 'default';
       return true;
     } catch (e) { return false; }
   }
@@ -161,6 +166,46 @@ export const Game = (() => {
       if (energy) G.energy = Math.min(100, G.energy + energy);
     }
     return first;
+  }
+  const OUTFITS: Record<OutfitId, OutfitStyle> = {
+    default: { pal: { D: '#ff9ec5', d: '#ee7fae', P: '#ff5f9e', B: '#e0567f' } },
+    star:    { pal: { D: '#ffd95f', d: '#e0b83c', P: '#ff5f9e', B: '#e0567f' }, pattern: 'sparks' },
+    cloud:   { pal: { D: '#bfe6f2', d: '#8fc3dd', P: '#7fb8e8', B: '#e0567f' }, pattern: 'puffs' },
+    berry:   { pal: { D: '#ff8fa3', d: '#e56a82', P: '#ff5f9e', B: '#e0567f' }, pattern: 'dots' },
+    meadow:  { pal: { D: '#9adb7a', d: '#7fc25e', P: '#ffd95f', B: '#e0567f' }, pattern: 'flowers' },
+    rainbow: { pal: { D: '#ffd95f', d: '#ff9aa2', P: '#ff5f9e', B: '#e0567f' }, pattern: 'rainbow' },
+  };
+  const OUTFIT_LINES: Record<OutfitId, [string, string]> = {
+    default: ['Starry feels just right in her favorite pink.', 'Starry feels just right in her favorite pink.'],
+    star:    ['Starry tries on the star dress. She feels brave and sparkly!',
+              'The star dress still fits perfectly. Hee hee!'],
+    cloud:   ['The cloud sweater is soft, soft, soft. So cozy!',
+              'Cloud sweater again! So soft and cozy.'],
+    berry:   ['The strawberry dress has sweet little dots. Yum-yum colors!',
+              'Strawberry dots again! Starry feels sweet and sparkly.'],
+    meadow:  ['The meadow dress has tiny flowers. Hello, little daisies!',
+              'Meadow dress again! The flowers sway, sway, sway.'],
+    rainbow: ['Rainbow stripes! Red, yellow, green, and blue. Wooo!',
+              'Rainbow stripes again! Starry feels like a little comet.'],
+  };
+  function outfitStyle(id: string): OutfitStyle | null {
+    const key = (Object.keys(OUTFITS) as OutfitId[]).find(k => k === id);
+    return key ? OUTFITS[key] : null;
+  }
+  function applyOutfit() {
+    const style = OUTFITS[G.outfit] || OUTFITS.default;
+    Object.assign(SpriteLib.CHARDEFS.starry.pal, style.pal);
+    SpriteLib.CHARDEFS.starry.pattern = style.pattern;
+    SpriteLib.rebuildChar('starry');
+  }
+  function tryOnOutfit(v: string | null, at: { x: number; y: number }) {
+    if (!v || !outfitStyle(v)) return;
+    G.outfit = v as OutfitId;
+    applyOutfit();
+    const first = funReward('wardrobe', 1);
+    AudioSys.sfx('sparkle');
+    sparkles(at.x + 0.5, at.y + 0.2);
+    UI.say('Starry', [OUTFIT_LINES[G.outfit][first ? 0 : 1]]);
   }
   function musicFor() {
     if (state === 'title') return titleStarted ? 'meadow' : 'home';
@@ -545,7 +590,7 @@ export const Game = (() => {
   // tiles that answer to an E press — the floating hint bubble and
   // tap-to-go both read these, so they always agree about what is worth
   // walking over to
-  const POKE_TILES = 'bvyQdgwhFYJ@I*&UVZ]9${♨';
+  const POKE_TILES = 'bvyQdgwhFYJ@I*&UVZ]9${♨¤';
   const STAND_TILES = '*&UZ$';        // ...and these work from on top
 
   const FLAVOR: Record<string, string[]> = {
@@ -679,6 +724,26 @@ export const Game = (() => {
             funReward('bath', 1, 20);
             UI.say('Starry', ['Splish splash! The ducky did a tiny parade, and Starry is all squeaky clean.']);
           });
+        }
+      });
+      return;
+    }
+    if (ch === '¤') {
+      UI.choose('', 'A little wardrobe full of favorite things. What shall Starry try?', [
+        { label: 'The star dress ☆', value: 'star' },
+        { label: 'The cloud sweater', value: 'cloud' },
+        { label: 'Pattern clothes...', value: 'patterns' },
+        { label: 'Maybe later', value: null },
+      ], v => {
+        if (v === 'patterns') {
+          UI.choose('', 'The pattern shelf has so many colors! Pick one!', [
+            { label: 'Strawberry dots', value: 'berry' },
+            { label: 'Meadow flowers', value: 'meadow' },
+            { label: 'Rainbow stripes', value: 'rainbow' },
+            { label: 'Back', value: null },
+          ], p => tryOnOutfit(p, f));
+        } else {
+          tryOnOutfit(v, f);
         }
       });
       return;
@@ -1627,6 +1692,7 @@ export const Game = (() => {
 
   function newGame() {
     G = freshG();
+    applyOutfit();
     stats = { stars: 0, lines: [] };
     player.map = 'home'; player.x = 4.5; player.y = 6.6; player.dir = 'down';
     player.swimming = false; player.riding = false;
@@ -1647,6 +1713,7 @@ export const Game = (() => {
   }
   function continueGame() {
     if (!load()) return newGame();
+    applyOutfit();
     stats = { stars: 0, lines: [] };
     player.map = 'home'; player.x = 2.5; player.y = 2.7; player.dir = 'right';
     player.swimming = false; player.riding = false;
@@ -1815,6 +1882,7 @@ export const Game = (() => {
     SpriteLib.build();
     Maps.init();
     G = freshG();
+    applyOutfit();
     window.addEventListener('keydown', onKey);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', () => { dropInput(); Touch.clear(); });

@@ -29,7 +29,7 @@ export const Entities = (() => {
     },
     {
       id: 'dad', name: 'Dad', sprite: 'dad', radius: 1, family: true,
-      where: (G) => (G.hour >= 18 && G.hour < 21.5) ? { map: 'home', x: 7, y: 4 } : { map: 'home', x: 11, y: 2 },
+      where: (G) => (G.hour >= 18 && G.hour < 21.5) ? { map: 'home', x: 7, y: 4 } : { map: 'home', x: 9, y: 3 },
       talk: (G) => {
         if (G.hour >= 18 && G.hour < 21.5) return ['Table for two — three, counting you!', 'I saved you the comfiest chair, little star.'];
         if (G.hour < 9) return ['Rise and shine, sleepyhead! The day is waiting.', 'Did you brush your teeth? Just checking — teeth-checking is my specialty.'];

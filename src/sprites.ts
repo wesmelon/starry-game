@@ -5,7 +5,7 @@
    ====================================================================== */
 
 type Ctx = CanvasRenderingContext2D;
-interface CharDef { kind: string; pal: Record<string, string>; }
+interface CharDef { kind: string; pal: Record<string, string>; pattern?: string; }
 
 export const SpriteLib = (() => {
   const TILE = 16, SCALE = 3;
@@ -262,6 +262,30 @@ export const SpriteLib = (() => {
     pig:      { A:'#f7b8c8', P:'#e88aa8', E:'#222' },
   };
 
+  const PATTERN_DOTS = new Set(['4,8', '8,8', '3,10', '6,10', '9,10']);
+  const PATTERN_PUFFS = new Set(['4,8', '5,8', '7,9', '8,9']);
+  const PATTERN_SPARKS = new Set(['5,7', '4,8', '6,8', '5,9', '8,9', '7,10', '9,10']);
+  const PATTERN_FLOWER_PETALS = new Set(['4,8', '6,8', '5,9', '8,9', '7,10', '9,10']);
+  const PATTERN_FLOWER_HEARTS = new Set(['5,8', '8,10']);
+  const RAINBOW_ROWS = ['#ff8a8a', '#ffd95f', '#9adb7a', '#7fb8e8'];
+
+  function patternColor(pattern: string, ch: string, x: number, y: number, base: string, pal: Record<string, string>): string {
+    if (ch !== 'D' && ch !== 'd' && ch !== 'T' && ch !== 'O' && ch !== 'A') return base;
+    const white = pal.W || DEFAULTS.W;
+    const key = x + ',' + y;
+    switch (pattern) {
+      case 'dots': return PATTERN_DOTS.has(key) ? white : base;
+      case 'puffs': return PATTERN_PUFFS.has(key) ? white : base;
+      case 'sparks': return PATTERN_SPARKS.has(key) ? white : base;
+      case 'flowers':
+        if (PATTERN_FLOWER_HEARTS.has(key)) return '#ffd95f';
+        if (PATTERN_FLOWER_PETALS.has(key)) return '#ff9ec5';
+        return base;
+      case 'rainbow': return RAINBOW_ROWS[y % RAINBOW_ROWS.length];
+      default: return base;
+    }
+  }
+
   function palColor(pal: Record<string, string>, ch: string): string | null {
     if (ch === '.') return null;
     if (pal[ch] !== undefined) return pal[ch];
@@ -271,15 +295,19 @@ export const SpriteLib = (() => {
     return DEFAULTS[ch] || null;
   }
 
-  function rowsToCanvas(rows: string[], pal: Record<string, string>, mirror?: boolean) {
+  function rowsToCanvas(rows: string[], pal: Record<string, string>, mirror?: boolean, pattern?: string) {
     const w = 12, h = rows.length;
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
     const g = c.getContext('2d')!;
     if (mirror) { g.translate(w, 0); g.scale(-1, 1); }
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const col = palColor(pal, rows[y][x]);
-      if (col) { g.fillStyle = col; g.fillRect(x, y, 1, 1); }
+      const letter = rows[y][x];
+      const col = palColor(pal, letter);
+      if (col) {
+        g.fillStyle = pattern ? patternColor(pattern, letter, x, y, col, pal) : col;
+        g.fillRect(x, y, 1, 1);
+      }
     }
     return c;
   }
@@ -294,7 +322,7 @@ export const SpriteLib = (() => {
       if (bottom) rows = rows.slice(0, 7).concat(bottom[srcDir]);
       const legKind = (srcDir === 'left') ? 'side' : 'front';
       out[dir] = LEGS[legKind].map(legs =>
-        rowsToCanvas(rows.concat(legs), def.pal, dir === 'right'));
+        rowsToCanvas(rows.concat(legs), def.pal, dir === 'right', def.pattern));
     }
     return out;
   }
@@ -452,6 +480,19 @@ export const SpriteLib = (() => {
       px(g, 2, 8, 12, 5, '#8fd4e8');
       px(g, 4, 9, 2, 1, '#eaf7fb'); px(g, 9, 8, 2, 1, '#eaf7fb');
       px(g, 2, 13, 2, 2, '#e0a45f'); px(g, 12, 13, 2, 2, '#e0a45f');
+    },
+    '¤': (g) => {  // home: little wardrobe with two favorite outfits
+      px(g, 2, 0, 12, 14, '#c98f54'); px(g, 2, 0, 12, 1, '#b08a5a');
+      px(g, 3, 1, 10, 12, '#dba368');
+      px(g, 8, 1, 1, 12, '#b08a5a');
+      px(g, 4, 2, 3, 6, '#ffd95f'); px(g, 9, 2, 3, 6, '#bfe6f2');
+      px(g, 4, 7, 3, 1, '#e0b83c'); px(g, 9, 7, 3, 1, '#8fc3dd');
+      px(g, 6, 5, 1, 2, '#ff5f9e'); px(g, 9, 5, 1, 2, '#7fb8e8');
+      px(g, 4, 3, 1, 1, '#fff8e4'); px(g, 5, 5, 1, 1, '#fff8e4');
+      px(g, 10, 3, 1, 1, '#ffffff'); px(g, 10, 5, 1, 1, '#ffffff');
+      px(g, 3, 10, 10, 1, '#ff8a8a'); px(g, 3, 11, 10, 1, '#ffd95f');
+      px(g, 3, 12, 10, 1, '#9adb7a'); px(g, 3, 13, 10, 1, '#7fb8e8');
+      px(g, 1, 14, 14, 2, '#a06a3c');
     },
     A: (g) => {
       px(g, 0, 0, 16, 16, '#8a6a4a'); px(g, 1, 1, 14, 12, '#3f7a5a');
@@ -883,6 +924,7 @@ export const SpriteLib = (() => {
 
   return {
     TILE, SCALE, build,
+    rebuildChar: (name: string) => { if (CHARDEFS[name]) chars[name] = buildChar(CHARDEFS[name]); },
     tile: (ch: string, f: number) => tiles[f % 2][ch],
     chr: (name: string, dir: string, f: number) => chars[name] && chars[name][dir][f],
     duck: (dir: string) => ducks[dir],

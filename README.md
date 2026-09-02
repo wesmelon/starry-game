@@ -109,6 +109,10 @@ Starry falls asleep and a new day begins. Days follow a weekly schedule:
 - **Bath time** — after dinner starts (6:00pm onward), press E at the
   bathtub in Starry's room for a bubbly little splash, a gold star, and
   some energy back before bed.
+- **Wardrobe time** — press E at the little wardrobe in Starry's room to
+  change her outfit to a sparkly star dress, a cozy cloud sweater, or a
+  pattern favorite: strawberry dots, meadow flowers, or rainbow stripes;
+  the first outfit of the day gives a gold star.
 
 Classes earn **stars** (the currency) and **skill XP**. Spend stars at
 Mr. Scoop's Sweets for energy treats, Ducky Snacks, and Critter Treats. Talk
