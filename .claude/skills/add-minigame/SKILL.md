@@ -109,7 +109,7 @@ Everything else reaches your `handleInput`.
 ## ChoiceQuizMinigame — prefer it for question games
 
 If the game is "ask 5 questions, pick one of three cards" (like
-`school`, `math`, `art`, `stampstudio`, `cookiehelper`), extend
+`school`, `math`, `art`, `stampstudio`), extend
 `ChoiceQuizMinigame` instead: it supplies selection, feedback colors,
 scoring (3★ all correct, 2★ ≥ 60%, 1★ otherwise; perfect = all), and
 intro/result screens. You implement `buildQuestion()` returning

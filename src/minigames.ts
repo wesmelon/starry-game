@@ -83,7 +83,7 @@ export const Minigames = (() => {
   api.register('cookiehelper', CookieHelperMinigame, {
     label: 'Cookie Helper', energy: 6, minutes: 20, minEnergy: 5,
     keys: ['left', 'right', 'action'],
-    description: 'Decorate warm bakery cookies with Mrs. Honey by matching toppings.',
+    description: 'Pick toppings for three plain cookies, bake them in Mrs. Honey\'s oven, and enjoy the batch.',
   });
   api.register('rollerlab', RollerLabMinigame, {
     label: 'Roller Lab', energy: 10, minutes: 35, minEnergy: 10,
