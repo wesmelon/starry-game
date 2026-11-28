@@ -27,7 +27,7 @@ export interface MinigameMeta {
       paddles, four become a d-pad. */
   keys: string[];
   /** the game does something useful with 'back' (Esc / the touch pause
-      button) — Roller Lab's pause menu, for instance (default false) */
+      button) — e.g. an in-game pause menu (default false) */
   back: boolean;
   /** one-line description for docs and future tooling */
   description: string;

@@ -89,8 +89,8 @@ the day-summary lines and that stars earned ≈ stars spendable.
 ## Committing
 
 Match the conventions visible in `git log`:
-- Subject: short, imperative, specific ("Polish Roller Lab: kinder
-  helper, guaranteed exits, editor touches" — not "fixes" or "updates").
+- Subject: short, imperative, specific ("Polish Bubble Pop: gentler
+  misses, guaranteed exits" — not "fixes" or "updates").
 - Body: concrete bullets of what changed and why it matters; mention
   bugs fixed with their symptom.
 - Feature work of any size goes on a branch, merged with

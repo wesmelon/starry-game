@@ -61,9 +61,6 @@ and add new ideas here rather than in TODOs scattered through code.
 
 ## Minigames
 
-- [ ] **Roller Lab: share codes** — the map maker can serialize a
-  custom maze to a short code (the grid is 13×7 chars) so kids can
-  swap mazes with a grown-up's help.
 - [ ] **Difficulty ramp audit** — several games got harder features
   (gravity, boxes); playtest as a 3-year-old would and confirm 1 star
   is still reachable by mashing (the smoke test proves *finishable*,

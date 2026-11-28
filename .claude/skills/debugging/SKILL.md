@@ -63,7 +63,7 @@ which captures listeners and fires synthetic keydowns.
 `npm run watch` in one terminal, open `index.html`, refresh after each
 save. In the console, `window.Starry` gives you everything:
 `Starry.Maps.tileAt('town', 8, 8)`, `Starry.Entities.NPCS`,
-`Starry.Minigames.meta('rollerlab')`. Music too loud while testing —
+`Starry.Minigames.meta('shells')`. Music too loud while testing —
 press N. Note `Game` only exports `init`; live player state is closure-
 private by design — add a temporary field to the `Starry` object in
 main.ts if you need to watch it, and remove it before committing.
@@ -90,10 +90,10 @@ main.ts if you need to watch it, and remove it before committing.
    trust tsc errors over quick casts.
 5. **Smoke hang** — the game can't finish under its `meta.keys` (see
    the triage table). Fix by accepting a registered key at every prompt
-   or adding a timeout that advances (the park-helper pattern in
-   Roller Lab, grep `helperUsed` in src/minigames/rollerlab.ts). Also confirm every
-   phase has an exit — Roller Lab once trapped players in its
-   editor↔test loop with no way out.
+   or adding a timeout that advances (the park-helper pattern: a timer
+   that nudges the player forward). Also confirm every phase has an
+   exit — a maze editor once trapped players in its editor↔test loop
+   with no way out.
 
 ## Regressions: bisect fearlessly
 

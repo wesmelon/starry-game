@@ -458,7 +458,7 @@ export const UI = (() => {
     // beach & farm
     'Z': '#ffd9e8', '[': '#ff9a8f', ']': '#8fd0e8', ')': '#56a55f',
     '8': '#e8c96a', '9': '#c89058', '$': '#e8955a', '?': '#caa07a',
-    '"': '#ffd479', '{': '#fdfdf8', '(': '#caa07a', '>': '#8fd0e8', '/': '#7fb8e8',
+    '"': '#ffd479', '{': '#fdfdf8', '(': '#caa07a', '>': '#8fd0e8',
   };
   // doors, the bus stops and interior exits get a little name tag
   const PLACE_NAMES: Record<string, string> = {

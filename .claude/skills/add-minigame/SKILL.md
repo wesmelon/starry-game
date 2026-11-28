@@ -193,8 +193,8 @@ has both a CLASS_INFO entry and a registered game of the same name.
   forever, so never rename or reuse a game id.
 - Kindness invariants: `complete()` clamps stars to 1–3 (everyone wins
   something); misses get the gentle `deny` chime and encouraging text;
-  every phase must have a path forward (Roller Lab once soft-locked its
-  editor — its menu Esc-to-finish is the fix pattern).
+  every phase must have a path forward (a maze editor once soft-locked —
+  an Esc-to-finish menu is the fix pattern).
 
 ## Gotchas
 

@@ -159,7 +159,6 @@ export const Maps = (() => {
     cg[9][8] = 'l';                      // library sign (book)
     cg[8][22] = 'j';                     // toy store sign (teddy)
     cg[8][42] = 'N';                     // bakery sign (cupcake)
-    cg[8][52] = '/';                     // roller park sign
     DATA.city.rows = cg.map(r => r.join(''));
   }
 
@@ -351,7 +350,7 @@ export const Maps = (() => {
     rows: [
       '||||||||||||||||||||',
       '|..................|',
-      '|../.....V.....@...|',
+      '|........V.....@...|',
       '|.......Q..........|',
       '|..cT....GG....Tc..|',
       '|..................|',
@@ -393,7 +392,7 @@ export const Maps = (() => {
 
   // water (w, W) is not solid — Starry can swim once she's had a class.
   // E is the walkable pool deck rim. Doors and bus stops stay walkable.
-  const SOLID = new Set('#f%12345<=o|bvmkyTcADtMQGhdgaunqzeFYJ@IlijNV/[])89?"{}(♨¤'.split(''));
+  const SOLID = new Set('#f%12345<=o|bvmkyTcADtMQGhdgaunqzeFYJ@IlijNV[])89?"{}(♨¤'.split(''));
   const WATER = new Set(['w', 'W']);
   const isWater = (name: string, x: number, y: number) => WATER.has(tileAt(name, x, y));
 

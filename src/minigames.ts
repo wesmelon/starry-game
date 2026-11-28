@@ -10,7 +10,6 @@ import { BubblePopMinigame } from './minigames/bubblepop';
 import { CookieHelperMinigame } from './minigames/cookiehelper';
 import { HopscotchMinigame, HOPSCOTCH_LETTERS } from './minigames/hopscotch';
 import { MathMinigame } from './minigames/math';
-import { RollerLabMinigame } from './minigames/rollerlab';
 import { SchoolMinigame } from './minigames/school';
 import { ShellsMinigame } from './minigames/shells';
 import { StampStudioMinigame } from './minigames/stampstudio';
@@ -84,11 +83,6 @@ export const Minigames = (() => {
     label: 'Cookie Helper', energy: 6, minutes: 20, minEnergy: 5,
     keys: ['left', 'right', 'action'],
     description: 'Pick toppings for three plain cookies, bake them in Mrs. Honey\'s oven, and enjoy the batch.',
-  });
-  api.register('rollerlab', RollerLabMinigame, {
-    label: 'Roller Lab', energy: 10, minutes: 35, minEnergy: 10,
-    keys: ['left', 'right', 'up', 'down', 'action'], back: true,
-    description: 'Roll a cute gravity-pulled marble through six floor mazes with bounce pads and push boxes, or build and test a tiny custom map.',
   });
   api.register('shells', ShellsMinigame, {
     label: 'Shell Splash', keys: ['left', 'right'],
