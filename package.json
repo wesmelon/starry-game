@@ -8,6 +8,8 @@
     "bundle": "esbuild src/main.ts --bundle --format=iife --target=es2020 --outfile=dist/game.js",
     "build": "npm run typecheck && npm run bundle",
     "watch": "esbuild src/main.ts --bundle --format=iife --target=es2020 --outfile=dist/game.js --watch",
+    "serve": "node dev/serve.js",
+    "serve:watch": "node dev/serve.js --watch",
     "check": "npm run build && node dev/check.js && node dev/smoke.js"
   },
   "devDependencies": {

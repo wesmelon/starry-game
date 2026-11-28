@@ -11,6 +11,9 @@ script `index.html` loads.
 ```sh
 npm run build     # tsc --noEmit + esbuild bundle  (dist/ is stale until you run this)
 npm run watch     # rebuild on save; refresh the browser to see changes
+npm run serve     # build + serve on the LAN (dev/serve.js); prints the
+                  # http://<ip>:8080/ URL for phones/iPads on the network
+npm run serve:watch  # same, with esbuild --watch (rebuilds on save)
 npm run check     # build + dev/check.js (data) + dev/smoke.js (headless playthrough)
 ```
 
