@@ -1,8 +1,9 @@
 # Starry ☆ Little Days — agent guide
 
 A cozy life-sim about a toddler named Starry. Strict TypeScript in
-`src/`, rendered on one 1248×768 canvas; all pixel art and music are
-generated in code. No runtime dependencies. esbuild bundles
+`src/`. A Three.js WebGL 2 world sits beneath the 1248×768 UI canvas;
+`?classic` or no WebGL uses the original pixel world. Art and sound are
+generated in code; fonts are in `css/fonts/`. esbuild bundles
 `src/main.ts` → `dist/game.js` (generated, gitignored) — the only
 script `index.html` loads.
 
@@ -11,7 +12,7 @@ script `index.html` loads.
 ```sh
 npm run build     # tsc --noEmit + esbuild bundle  (dist/ is stale until you run this)
 npm run watch     # rebuild on save; refresh the browser to see changes
-npm run check     # build + dev/check.js (data) + dev/smoke.js (headless playthrough)
+npm run check     # build + data checks + headless playthrough + tests/world.js (3D)
 ```
 
 **A change is done only when `npm run check` is green.** The smoke test
@@ -30,13 +31,16 @@ modules for console debugging.
   `src/touch.ts` draws the on-screen buttons for whatever the current
   screen accepts. A new key needs a button; a new screen needs a tap
   answer (`tapAt`); a new minigame gets its buttons from `meta.keys`.
+  Toy Box games use `meta.direct` for tappable models instead of pads.
+  A game with `createScene()` still needs a classic canvas fallback.
   Keep the bottom corners of any new screen free — buttons live there.
 - **Save keys are forever.** NPC ids, sticker ids, `funReward`/game ids
   live in `localStorage` saves — never rename or reuse. Any new field on
   `G` goes in BOTH `freshG()` and the old-save defaults in `load()`
   (src/main.ts).
-- **One character = one tile.** Map tiles are single string characters
-  registered in six places (see the `add-area` skill). Printable ASCII
+- **One character = one tile.** Map tiles are single string characters.
+  Cover the 3D version in `src/three/land.ts` and its model helpers as
+  well as the six classic registries (see the `add-area` skill). Printable ASCII
   is exhausted — only `` ` `` and `\` remain. Use single-code-unit
   Unicode (`'¤'.length === 1`); never emoji (`length === 2` corrupts
   grids).

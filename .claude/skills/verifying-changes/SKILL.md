@@ -8,7 +8,7 @@ description: Use when deciding whether a change to Starry Little Days is finishe
 ## Definition of done
 
 1. `npm run check` is green — typecheck, bundle, `dev/check.js` data
-   validation, `dev/smoke.js` behavioral run. Non-negotiable; every
+   validation, `dev/smoke.js` behavioral run and `tests/world.js` 3D checks. Non-negotiable; every
    commit on main passes it (that's what keeps `git bisect` usable).
 2. The things the validators **cannot** see have been judged by a
    human or by you in a real browser:
@@ -26,6 +26,14 @@ with N.
 
 ## Playtest checklist by change type
 
+**3D world and camera**
+- Use WebGL 2 in a browser as well as `?classic`. Turn with Q/R and
+  drag, zoom with wheel/pinch, then reset with C or the compass.
+- Check screen-relative movement and tap a door, a character and an
+  exit after rotating. Dragging must not trigger a walk.
+- Listen with headphones near water, turn the view and try both sound
+  controls (N for music, speaker for the whole mix).
+
 **New map / area**
 - Ride the bus there AND back (both landings must feel right, not just
   be walkable).
@@ -41,6 +49,14 @@ with N.
   confirm the "just for fun now" message instead of double pay.
 - Check energy cost and time advance feel right (`Minigames.meta`).
 - Mash irrelevant keys mid-game — nothing should crash or soft-lock.
+- For 3D minigames, check the HUD on a wide phone and in `?classic`.
+  Open the Toy Box from title and play: only the latter pays stars.
+  Switch between Playtime and ABC & 123 by tap and by ↑/↓. Return via
+  the back arrow mid-turn and via the finish screen. On the learning
+  shelf, try replay, a repeat tap on a duck and a wrong answer. All
+  games must still make sense muted or without a local voice.
+- Check Splash Dash and the change from walking to paddling and back
+  on the pool deck after a lesson.
 
 **New NPC / critter**
 - Talk at morning, midday, evening (schedules vary by `gv.hour`/`dow`).

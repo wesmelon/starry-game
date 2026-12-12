@@ -5,19 +5,23 @@ description: Use when orienting in the Starry Little Days codebase — answering
 
 # Starry ☆ Little Days — architecture map
 
-A toddler life-sim in strict TypeScript on a single 2D canvas. All pixel
-art is drawn procedurally and all audio is synthesized live — there are
-no asset files. esbuild bundles `src/main.ts` into `dist/game.js`, the
+A toddler life-sim in strict TypeScript. The Three.js WebGL 2 canvas
+sits behind the original 2D canvas. Models and pixel art are procedural;
+audio is synthesized live. Fonts and their licenses are in `css/fonts/`. esbuild bundles `src/main.ts` into `dist/game.js`, the
 only script `index.html` loads. `npm run build` = typecheck + bundle;
 `npm run watch` rebuilds on save; `npm run check` = build + both
-validators. No runtime dependencies.
+original validators and the 3D tests. Three.js is bundled locally.
 
 ## Modules (src/)
 
 | File | Exported global | Owns |
 | --- | --- | --- |
 | `types.ts` | (types only) | shared interfaces: `GView`, `Npc`, `Animal`, `MapData`, `Warp`, `Minigame`, `Dir` |
-| `audio.ts` | `AudioSys` | chiptune engine: `SONGS` data, lookahead scheduler, `SFX` synth recipes |
+| `audio.ts` + `soundscape.ts` | `AudioSys` | `SONGS`, lookahead, SFX, master mix, stereo ambience, footsteps and optional local narration |
+| `three/` | internal `WorldView` | `stage.ts` camera and lighting; `land.ts` maps; `shapes.ts`, `characters.ts`, `garden.ts`, `props.ts`, `rides.ts` models; `title.ts`, `hud.ts` art and hit regions |
+| `toybox.ts` + `three/toys.ts` | internal | Toy Box shelves (Playtime and ABC & 123) and button; independent 3D minigame sets rendered by the shared Stage |
+| `swimming.ts` + `three/swimming.ts` | internal | classic and 3D swimming shared by the world and Splash Dash |
+| `route.ts` | internal `route` | short obstacle detours for 3D taps, using the existing collision and warp tests |
 | `sprites.ts` | `SpriteLib` | every tile painter (`PAINT`), character/animal pixel templates, sticker icons (`ICONS`), canvas cache built once by `build()` |
 | `maps.ts` | `Maps` | map grids (`DATA`), solidity (`SOLID`), doors (`DOORS`), bus links (`LINKS`), warp resolution (`init()`/`warpAt`) |
 | `entities.ts` | `Entities` | `NPCS` (schedules + dialogue), `ANIMALS`, `STICKERS`, `SHOP_ITEMS`, `SKILLS` |
@@ -35,10 +39,10 @@ through the exported objects above.
 event → `Game.init()` (grep `function init` in main.ts) →
 `SpriteLib.build()` pre-renders every sprite to offscreen canvases,
 `Maps.init()` resolves all warps → `requestAnimationFrame(loop)` →
-`loop` calls `update(dt)` then `draw()` forever. dt is clamped to 50ms.
+`loop` calls `update(dt)` then `draw()` forever. Each simulation step is at most 50ms.
 
 `main.ts` runs a state machine in the `state` variable:
-`title | play | minigame | book | journal | map | debug | summary`. `play` is
+`title | play | toybox | minigame | book | journal | map | debug | summary`. `play` is
 the walking-around world; `minigame` delegates `update/draw/key` to the
 active `mg` object; `summary` is the end-of-day screen; `debug` is the
 backtick-triggered dev warp menu (teleport to any map via
@@ -48,7 +52,7 @@ energy/star economics — see `debugWarpTo`/`debugPlayGame` in main.ts).
 
 Both input paths funnel into **one** function, `doAction(act, repeat)`
 in main.ts. `act` is `left | right | up | down | action | back`
-(`CODE_MAP`), a screen action `book | journal | map | music | debug`
+(`CODE_MAP`), a screen action `book | journal | map | music | toybox | debug`
 (`SCREEN_MAP`), or a single letter for a `inputMode = 'letters'`
 minigame. `onKey` maps a `KeyboardEvent` to one and calls it; the
 touch layer calls the same thing with `press`/`release` (held
@@ -57,9 +61,11 @@ directions land in the `held` set, exactly like keys).
 `Touch.attach(canvas, handlers)` in `init()` wires pointer events to
 `doAction`, plus `tapAt(x, y)` for taps that miss every button — those
 are routed per screen (a dialogue page turn, a sticker, a title
-option, or `mg.touch()`). In the `play` state a miss means "go there":
-`tapAt` un-projects through `camera()` into tile space and calls
-`walkToward`, which sets the `walk` goal that `updatePlayer` steers by
+option, or `mg.touch()`). In the `play` state a miss means "go there". In 3D the touch layer
+distinguishes drag and pinch from tap before releasing a walk. Camera
+buttons use `doAction` like keys (Q/R turn, C resets). `tapAt` uses
+`WorldView.pick` (projected models then a ground ray), or `camera()`
+in classic mode, to obtain tile coordinates and calls `walkToward`, which sets the `walk` goal that `updatePlayer` steers by
 (grep `tap to walk` in main.ts). `aimAt` decides whether the tap meant a
 thing rather than a patch of floor — within `AIM` tiles of an NPC,
 critter or the bike it stores a `WalkTarget`, so `walkStep` re-aims at
@@ -88,6 +94,11 @@ tile. A character must be registered everywhere it matters:
 | E-press flavor text | `src/main.ts` | `const FLAVOR` |
 | E-hint bubble | `src/main.ts` | grep `bvyQdgwh` |
 
+Also check `src/three/land.ts` (terrain, interactive target and prop
+dispatch), `props.ts` and `rides.ts`. Models face +Z, with height on
+Y; map (x, y) maps to (x, 0, y) in world space. Keep a movable pivot
+outside a `batch()`; rigid children are collapsed into instanced meshes.
+
 Doors are chars in `Maps.DOORS` (outer map → interior; interiors exit
 via the `x` mat tile). Bus stops link outdoor maps via `Maps.LINKS` —
 town is the hub: `B`→city, `6`→beach, `7`→farm. See the `add-area`
@@ -110,7 +121,14 @@ Class registry in minigames.ts: `api.register(name, Ctor, meta)` where
 `meta` (`MinigameMeta`) carries label, energy/minutes/minEnergy
 economics, smoke-test `keys`, and a description. Launchers call
 `Minigames[name](done)` or `Minigames.create(name, done)`; economics are
-read via `Minigames.meta(name)`. `MINIGAMES.md` is the full guide.
+read via `Minigames.meta(name)`. `toybox` remembers its origin: P from
+title opens free play; P from play uses normal day rewards. Games with
+`createScene()` supply a separate scene while the world or title garden
+stays mounted. The main loop renders it and disposes it on exit. Games
+with `direct: true` provide touch targets instead of the stock pads.
+`minigames/learning.ts` owns the five-turn lessons and answer blocks;
+`three/alphabet.ts` and `minigames/flatcargo.ts` supply A–Z pictures.
+`MINIGAMES.md` is the full guide.
 
 ## Dev harness
 
@@ -130,6 +148,11 @@ also available in a real browser console.
   screen** by mashing its `meta.keys`, then boots the real game loop
   and mashes keys through simulated play.
 
+The VM takes the classic branch. `npm run check:world` runs
+`tests/world.js` against real scene graphs and camera math without a
+GPU. Playtest WebGL rendering, gestures and audio in a browser as well.
+Open `?classic` to compare the same save in the pixel view.
+
 ## Capacity cliffs (verified limits)
 
 - **Tile characters: effectively exhausted.** 92 printable ASCII chars
@@ -145,7 +168,7 @@ also available in a real browser console.
   y=40; friend rows start ≈y=462 at 46px each (grep `drawJournal` in
   ui.ts). A 6th friend needs a layout change. Skills section is full at
   4 (rows of 62px).
-- **Canvas is fixed 1248×768** (index.html); every screen hardcodes
+- **UI canvas is fixed 1248×768** (index.html); every screen hardcodes
   those proportions. The browser scales it to fit (`aspect-ratio` +
   `max-width/height` in css/style.css), so on an iPad it letterboxes
   into ~1164×716 CSS px. The touch buttons are drawn in the same

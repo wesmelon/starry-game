@@ -191,15 +191,21 @@ export const UI = (() => {
       if (toasts[0].t > 3) toasts.shift();
     }
   }
-  function drawToasts(g: Ctx) {
+  function drawToasts(g: Ctx, inWorld = false) {
     if (!toasts.length) return;
     const t = toasts[0];
     const W = g.canvas.width;
     const a = Math.min(1, t.t * 4, (3 - t.t) * 2);
-    const y = 64 - (t.t < 0.25 ? (0.25 - t.t) * 120 : 0);
+    const y = (inWorld ? 55 : 64) - (t.t < 0.25 ? (0.25 - t.t) * 120 : 0);
     g.save(); g.globalAlpha = Math.max(0, a);
     g.font = FONT(19);
     const w = g.measureText(t.msg).width + (t.icon ? 76 : 44);
+    if (inWorld) {
+      // Fit between the clock and energy meter, not on top of either.
+      g.translate(590, w > 550 ? 75 : 0);
+      if (w > 497 && w <= 550) g.scale(497 / w, 1);
+      g.translate(-W / 2, 0);
+    }
     panel(g, W / 2 - w / 2, y - 22, w, 44, 'rgba(255,250,240,.95)', '#e0b8d0');
     if (t.icon) {
       const ic = SpriteLib.icon(t.icon);
@@ -567,9 +573,9 @@ export const UI = (() => {
 
   return {
     say, choose, active, dialogKey, dialogTap, dialogUpdate, drawDialog,
-    toast, toastUpdate, drawToasts,
+    toast, toastUpdate, drawToasts, hasToast: () => toasts.length > 0,
     drawHUD, drawLocation, drawTint, drawTitle, drawSummary, drawBook, drawJournal, drawMap, drawDebugMenu,
-    titleHit, bookHit,
+    titleHit, bookHit, planFor,
     fmtClock, DAY_NAMES,
   };
 })();

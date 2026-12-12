@@ -6,9 +6,13 @@ description: Use when adding a new map, location, building interior, or tile typ
 # Add a map, interior, or tile type
 
 Maps are arrays of strings in `src/maps.ts`; every character is a tile
-type. The renderer draws the map's `base` tile under every cell, then
-the cell's own tile on top — so most painters leave their background
-transparent.
+type. The classic renderer draws the map's `base` tile under every cell,
+then the cell's own tile on top — so most painters leave their background
+transparent. The 3D renderer reads the same grid in `src/three/land.ts`:
+add ground to `floorTexture`, objects in `props.ts`, and moving play sets
+in `rides.ts`. Check the tile dispatch, projected target height and
+cutaway behaviour in `Land`. A building model is positioned from its
+door; extend the roof palette in `garden.ts` for new roof types.
 
 ## Registry table — every new tile char touches these
 

@@ -49,7 +49,8 @@ A minigame instance must expose (the `Minigame` interface in
 ```ts
 key(act: string): void;      // 'left' | 'right' | 'up' | 'down' | 'action' | 'back'
 update(dt: number): void;    // dt is seconds (~0.016)
-draw(g: CanvasRenderingContext2D): void;   // full-screen scene, canvas is 1248×768
+draw(g: CanvasRenderingContext2D, in3D?: boolean): void;   // 1248×768 canvas
+createScene?(): ToyScene;                 // optional 3D layer under draw()
 touch?(x: number, y: number): void;        // optional: a tap that missed the buttons
 ```
 
@@ -125,6 +126,37 @@ draw(g: Ctx) {
   /* play scene */
 }
 ```
+
+## 3D games and the Toy Box
+
+A game can implement `createScene()` to return a `ToyScene` from
+`src/three/toys.ts`. Build the scene once and animate its objects from
+the game's state in `set.animate(t)`. `main.ts` renders it through the
+existing WebGL renderer and disposes it on exit. Never update gameplay
+or trigger sounds from the render path: classic mode and the smoke test
+skip scene creation entirely. Draw the controls in both versions and a
+full background when `in3D` is false. See `swim.ts` for a game using
+the normal intro, paddles and finish screen with this setup.
+
+Toy Box games extend `ToyGame` in `src/minigames/toy.ts`.
+The shelf is their intro: play starts immediately. `direct: true`
+replaces the stock pads with tappable toys and a return arrow.
+Keep `keys` for keyboard and smoke tests. Use `play(i)` to begin a
+turn and `advance(previous)` for timed events. Repeated taps during
+motion are ignored. After `helpAt` idle seconds (default 8), `guide()`
+chooses a real helper move. The player gets 1–3 stars according to
+participation. `tests/world.js` exercises the scenes, repeated taps
+and idle finish.
+
+`LearningToy` in `src/minigames/learning.ts` adds five turns and a replay
+control (↑ or the circular arrow). Ducky Count varies `choices` and
+`target(i)` with the flock. `BlockLesson` handles three randomized
+answers and same-question retries for ABC Express and Picnic Plus.
+The train’s cursor advances only on a completed match, stays in memory
+between rides and never touches a save. `src/three/alphabet.ts` pairs
+each word with a lazily built wagon model; `flatcargo.ts` supplies the
+matching classic pictures. `AudioSys.speak()` only uses installed English
+voices. Never rely on speech for instructions, timing or progress.
 
 ## ChoiceQuizMinigame (three-card quizzes)
 
@@ -228,6 +260,12 @@ from/to hours), a skill ladder in `Entities.SKILLS`, milestone stickers in
 skill XP and follow the weekly schedule; follow `art` end-to-end as the
 reference.
 
+**E. Toy Box** — `src/toybox.ts` groups ids into shelves of three.
+The top-right button or ↑/↓ switches between Playtime and ABC & 123.
+P or the gift button opens the box from the title (no save or day
+changes) or play (normal `startFunGame` rewards). Finish or back out to
+return to the same shelf; going back again restores the original screen.
+
 ## Current games
 
 | id | label | launched by |
@@ -246,6 +284,12 @@ reference.
 | `balloonbop` | Balloon Bop | city balloon-cart tile |
 | `hopscotch` | Hopscotch Hero | city hopscotch tile, alphabet prompts |
 | `acrostars` | Acro Stars | wonder roll park gymnastics mat, sequence memory |
+| `peekaboo` | Bunny Peekaboo | Toy Box, left |
+| `rainbowroll` | Rainbow Roll | Toy Box, middle |
+| `sundae` | Sundae Stack | Toy Box, right |
+| `duckcount` | Ducky Count | Toy Box → ABC & 123, left |
+| `abcexpress` | ABC Express | Toy Box → ABC & 123, middle |
+| `picnicplus` | Picnic Plus | Toy Box → ABC & 123, right |
 
 The single source of truth for the playable list is the block of
 `api.register(...)` calls in `src/minigames.ts` — each game's label,

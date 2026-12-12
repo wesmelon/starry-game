@@ -5,9 +5,19 @@ description: Use when adding or changing music or sound effects in Starry Little
 
 # Add a song or sound effect
 
-Everything is synthesized live in `src/audio.ts` — no audio files. A
-lookahead scheduler loops each track independently, which is why the
+Everything is synthesized live — no audio files. `src/audio.ts`
+owns the score, effects and mix (soft periodic waves for melody and plucks,
+stereo room reflections, master compression). `src/soundscape.ts` owns
+the breeze, shore, birds and footsteps. `updateAmbience` in `main.ts`
+passes proximity and camera-relative pan. Keep music on the music bus
+(N); ambience and effects stay audible unless the master speaker is
+muted. A lookahead scheduler loops each track independently, which is why the
 sync invariant below exists.
+
+Learning games can call `AudioSys.speak(text)` for short English prompts.
+It uses only local English voices when available and respects master mute.
+Never depend on a voice or a speech event for progress. Starting another
+line cancels the previous one; blur and leaving a game call `stopSpeech()`.
 
 ## Song format
 

@@ -29,6 +29,8 @@ export interface MinigameMeta {
   /** the game does something useful with 'back' (Esc / the touch pause
       button) — Roller Lab's pause menu, for instance (default false) */
   back: boolean;
+  /** Direct targets and a return arrow replace the standard touch pads. */
+  direct?: boolean;
   /** one-line description for docs and future tooling */
   description: string;
 }
