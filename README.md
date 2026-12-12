@@ -9,11 +9,14 @@ Shores** (a sunny beach with shells, palm trees, and a crab named Snippy),
 and **Sunny Hooves Farm** (a pony, chickens, a piglet, and Daisy the cow in
 her big red barn).
 
-Everything is generated in code: all pixel art is drawn procedurally on
-canvas, and the entire soundtrack (7 original chiptune songs + sound effects)
-is synthesized live with the Web Audio API. No images, no audio files, no
-runtime dependencies — the game is written in TypeScript and ships as a
-single bundled script.
+Explore from above in **3D**. Turn the camera around Starry’s cottage,
+zoom in on her pink bike or look inside the little shops. Roofs and trees
+move out of the way when they would hide her. Try the six **Toy Box**
+games or race Ducky in 3D. The sticker book, journal and other minigames
+keep their original illustrated look.
+
+The 3D models, pixel art and soundtrack are made in code. Three.js ships
+inside the game, and the fonts are local too. No downloads during play.
 
 ## How to run
 
@@ -41,15 +44,63 @@ python3 -m http.server 8000
 # then visit http://localhost:8000
 ```
 
-Press any key on the title screen to start (this also unlocks the audio —
-browsers require a key press before sound can play).
+Choose **Play** or press **Enter**. A new 3D game starts just outside
+Starry’s front door. Tap the pink bike to get riding, or the door to go
+inside. **Continue** wakes Starry up at home.
+
+Prefer pixels? Open `index.html?classic` (or add `?classic` to the
+server URL). This version also opens automatically without WebGL 2.
+Both views use the same save when played in the same browser at the
+same address. Sound starts on the first key press or tap.
+
+## Open the Toy Box
+
+Tap the yellow **Toy Box** on the title screen for a quick game without
+starting a day or touching a save. Or tap it under the clock while out
+and about: each game takes ten in-game minutes, costs no energy and
+earns stars the first time you play it each day.
+
+- **Bunny Peekaboo** — Spot the wiggly ears and tap the bush. Peekaboo!
+  If you need a clue, Bunny peeks a little higher.
+- **Rainbow Roll** — Tap the pins to bowl. Two sets to knock down, and
+  the ball can bounce over to help with the ones still standing.
+- **Sundae Stack** — Tap four scoops in any order, then top your tower
+  with cherries, a cookie star or stripy wafers.
+
+Tap **ABC & 123** at the top right to find three more toys:
+
+- **Ducky Count** — Tap each duckling once. Each one hops and gets a
+  number. The flock grows from one to five, and a second tap on the
+  same duck just repeats its number.
+- **ABC Express** — Look at the picture and letter pair on the train,
+  then tap the matching big or little letter. A is for apple! Each
+  ride visits five letters. Play again to pick up where you left off
+  and go all the way to Z. Reloading the page starts at A.
+- **Picnic Plus** — How many apples are on Teddy’s two plates? Tap an
+  apple to count them together, then pick a number block. The dots
+  help too. The apples hop into one row to show the answer, up to five.
+
+The circular arrow repeats a clue or counts the apples. If your browser
+offers a local English voice, you’ll hear the letters and numbers too.
+There’s no reading or racing the clock needed: a little hand points
+the way on a touchscreen, and the game helps if you pause.
+
+Tap **Playtime** to see the first shelf again. On a keyboard, use **↑ ↓**
+to switch shelves, **← →** to choose and **E** to play. **↑** repeats
+a clue during a learning game. The top-left arrow or **Esc** takes you
+back. All six toys work in classic mode too.
 
 ## Controls
 
 | Key | Action |
 | --- | --- |
-| Arrow keys / WASD | Walk (or swim, or pedal) |
+| Arrow keys / WASD | Walk (or swim, or pedal) in the direction you see on screen |
+| Click or tap | Walk there, talk to a friend, or use a door or bus stop |
+| Drag left/right or Q / R | Turn the 3D camera |
+| Scroll or pinch | Zoom the 3D camera in and out |
+| C or tap the compass | Reset the 3D camera and zoom |
 | E / Enter / Space | Talk, interact, feed, hop on/off the bike |
+| P | Open the Toy Box |
 | B | Sticker book |
 | J | Journal (skills & friendship hearts) |
 | M | Town map (see where Starry is) |
@@ -61,6 +112,8 @@ browsers require a key press before sound can play).
 Starry plays with fingers too. Open the page on the tablet and on-screen
 controls appear by themselves — no keyboard needed:
 
+- **drag** across the world to turn it, or tap the arrows beside the
+  compass. **Pinch** to zoom. Tap the needle to return to the usual view
 - **tap where you want to go** and Starry toddles there by herself. A
   little pink ring shows the spot. Tap a person, a critter or the bike
   and she walks over and says hello all on her own — she follows them if
@@ -93,7 +146,8 @@ Starry falls asleep and a new day begins. Days follow a weekly schedule:
   answer Ms. Bloom's letter, shape, and color questions. Ms. Bloom also
   offers **Number Time**, a simple math minigame, whenever you visit school.
 - **Swim** (Splashy Swim Center) — Tuesday & Thursday, 1:00–4:00pm. Splash
-  Dash: mash ← → to out-paddle the pace duck.
+  Dash: alternate ← → or tap the lit paddle to race Ducky. A friendly
+  current brings you in if you need a hand.
 - **Ballet** (Twinkle Toes Studio) — Monday, Wednesday & Friday, 1:00–4:00pm.
   Waltz Steps: watch Madame Plié's routine, then repeat it with the arrows.
 - **Art** (Rainbow Art Room, by the town square) — Saturday & Sunday,
@@ -196,7 +250,8 @@ Beyond the classes, Starview Meadow is full of toddler-sized fun:
   outdoor areas, waits outside buildings, and Mom parks it back home each
   morning.
 - **Go swimming** — once Starry has taken a swim class, she can paddle in the
-  town lake (and the swim center pool). Before that, the water says no.
+  town lake, swim center pool and sea. Watch her kick up a little wake,
+  then stop to float. Before the lesson, the water says no.
 - **Feed the critters** — Mochi the cat, Biscuit the puppy, Clover the bunny,
   and Pip the squirrel live around town and show a little thought bubble when
   they're hungry. Buy Critter Treats at the sweet shop; feed all four in one
@@ -206,6 +261,11 @@ Beyond the classes, Starview Meadow is full of toddler-sized fun:
   cream cone for the sweet shop) — press E to have Starry read it.
 
 ## Soundtrack
+
+Listen for birds in the meadow, waves at the beach, crickets after dark,
+and different little footsteps on wood, grass, paths and sand. Turn near
+the pond and the water moves between your headphones. **N** switches
+just the music on or off. The speaker button in 3D mutes everything.
 
 | Song | Where | Feel |
 | --- | --- | --- |
@@ -222,17 +282,18 @@ Beyond the classes, Starview Meadow is full of toddler-sized fun:
 
 The game is strict-mode TypeScript in `src/` — `audio.ts`, `sprites.ts`,
 `maps.ts`, `entities.ts`, `minigames.ts`, `ui.ts`, `main.ts`, plus shared
-types in `types.ts`. esbuild bundles `src/main.ts` into `dist/game.js`,
+types in `types.ts`. The 3D view lives in `src/three/`, the tap paths
+in `route.ts`, and the environmental audio in `soundscape.ts`. esbuild bundles `src/main.ts` into `dist/game.js`,
 which is the only script `index.html` loads.
 
 ```
 npm run build       # typecheck (tsc --noEmit) + bundle
 npm run watch       # rebuild the bundle on every save
 npm run typecheck   # types only
-npm run check       # build, then run both validators below
+npm run check       # build, then run all checks below
 ```
 
-Two headless validators run against the built bundle (no browser needed):
+Headless checks (no browser needed):
 
 - `node dev/check.js` — data checks: map geometry, warps, NPC schedules,
   song note data, sprite templates, sticker definitions, minigame
@@ -240,6 +301,14 @@ Two headless validators run against the built bundle (no browser needed):
 - `node dev/smoke.js` — boots the whole game with a stubbed canvas, plays
   every registered minigame to completion, and mashes keys in the live
   game loop.
+- `npm run check:world` — builds every 3D scene and checks model
+  transforms, camera rotation, picking, a route around the table,
+  swimming and the Toy Box games.
+  To see the lighting and hear the mix, use `npm run serve` and play in
+  a browser.
+
+The title and controls use Lilita One and Fredoka. Both are bundled
+under the SIL Open Font License (see `css/fonts/`).
 
 Adding a minigame? Read `MINIGAMES.md` — games are self-contained classes
 registered with their metadata in one place, and the validators pick new

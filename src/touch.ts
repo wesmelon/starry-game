@@ -31,9 +31,10 @@ export interface TouchButton {
 /** What main.ts tells us about the moment, so we can lay out the right
     buttons for it. */
 export interface TouchCtx {
-  state: string;            // title | play | minigame | book | journal | map | debug | summary
+  state: string;            // title | play | toybox | minigame | book | journal | map | debug | summary
   dialog?: boolean;         // a speech bubble is up
   keys?: string[];          // running minigame's MinigameMeta.keys
+  direct?: boolean;         // toys use their whole picture as buttons
   letters?: boolean;        // running minigame wants letter keys
   phase?: string;           // running minigame's phase
   back?: boolean;           // running minigame reacts to 'back'
@@ -50,6 +51,8 @@ export interface TouchHandlers {
   tap: (x: number, y: number) => void;
   /** first touch of the session: unlock the audio */
   wake: () => void;
+  /** 3D only: horizontal movement in canvas pixels, pinch or wheel ratio. */
+  orbit?: (dx: number, zoom: number) => void;
 }
 
 type Ctx = CanvasRenderingContext2D;
@@ -117,6 +120,7 @@ export const Touch = (() => {
   /** The buttons for this moment. Order matters: later entries sit on
       top of earlier ones when two overlap. */
   function build(c: TouchCtx): TouchButton[] {
+    if (c.state === 'toybox' || c.direct) return []; // tap the model or the return arrow
     if (c.state === 'title' || c.state === 'summary') return [];   // tap anywhere
     if (c.state === 'journal' || c.state === 'map') return [closeBtn()];
     if (c.state === 'book') return [closeBtn()];
@@ -159,19 +163,24 @@ export const Touch = (() => {
     if (!handlers) return [];
     const c = handlers.context();
     const sig = [c.state, c.dialog ? 1 : 0, c.phase || '', c.letters ? 1 : 0,
-                 (c.keys || []).join(','), c.back ? 1 : 0, c.musicOn === false ? 0 : 1].join('|');
+                 (c.keys || []).join(','), c.direct ? 1 : 0, c.back ? 1 : 0, c.musicOn === false ? 0 : 1].join('|');
     if (!cache || cache.sig !== sig) cache = { sig, list: build(c) };
     return cache.list;
   }
 
   // ---------- pointer plumbing ----------
-  function toCanvas(e: { clientX: number; clientY: number }): { x: number; y: number } | null {
+  const gestures = new Map<number, { x: number; y: number; moved: boolean }>();
+  function orbiting() {
+    const c = handlers?.context();
+    return handlers?.orbit && c?.state === 'play' && !c.dialog;
+  }
+  function toCanvas(e: { clientX: number; clientY: number }, extended = false): { x: number; y: number } | null {
     if (!canvasEl || !canvasEl.getBoundingClientRect) return null;
     const r = canvasEl.getBoundingClientRect();
     if (!r.width || !r.height) return null;
     const x = (e.clientX - r.left) * (cw / r.width);
     const y = (e.clientY - r.top) * (ch / r.height);
-    if (x < 0 || y < 0 || x > cw || y > ch) return null;
+    if (!extended && (x < 0 || y < 0 || x > cw || y > ch)) return null;
     return { x, y };
   }
   function hit(x: number, y: number): TouchButton | null {
@@ -201,13 +210,23 @@ export const Touch = (() => {
   }
 
   function down(e: PointerEvent) {
-    if (e.pointerType === 'mouse' || !handlers) return;
-    on = true;
+    if (!handlers) return;
+    const isMouse = e.pointerType === 'mouse';
+    if (!isMouse) on = true;
     handlers.wake();
-    const p = toCanvas(e);
+    const p = toCanvas(e, !!orbiting());
     if (!p) return;
-    const b = hit(p.x, p.y);
-    if (!b) { handlers.tap(p.x, p.y); return; }
+    const b = on ? hit(p.x, p.y) : null;
+    if (!b) {
+      if (orbiting()) {
+        // Only commit a walk on release; a drag or pinch never takes
+        // a step or activates the object under the first finger.
+        const moved = gestures.size > 0 || (isMouse && e.button !== 0);
+        for (const prev of gestures.values()) prev.moved = true;
+        gestures.set(e.pointerId, { ...p, moved });
+      } else if (!isMouse || e.button === 0) handlers.tap(p.x, p.y);
+      return;
+    }
     let dirs: string[] = [];
     if (b.kind === 'dpad') {
       dirs = dirsAt(b, p.x, p.y, !!b.hold);
@@ -218,6 +237,18 @@ export const Touch = (() => {
     live.set(e.pointerId, { btn: b, dirs });
   }
   function move(e: PointerEvent) {
+    const start = gestures.get(e.pointerId);
+    if (start && handlers?.orbit) {
+      const p = toCanvas(e, true);
+      if (!p || (!start.moved && Math.hypot(p.x - start.x, p.y - start.y) < 8)) return;
+      const other = [...gestures.values()].find(g => g !== start);
+      if (other) {
+        const dist = (a: typeof p) => Math.max(12, Math.hypot(a.x - other.x, a.y - other.y));
+        handlers.orbit(0, dist(p) / dist(start));
+      } else handlers.orbit(p.x - start.x, 1);
+      gestures.set(e.pointerId, { ...p, moved: true });
+      return;
+    }
     const l = live.get(e.pointerId);
     if (!l || !handlers || l.btn.kind !== 'dpad' || !l.btn.hold) return;
     const p = toCanvas(e);
@@ -227,6 +258,9 @@ export const Touch = (() => {
     l.dirs = next;
   }
   function up(e: PointerEvent) {
+    const start = gestures.get(e.pointerId);
+    gestures.delete(e.pointerId);
+    if (start && !start.moved && e.type !== 'pointercancel' && orbiting()) handlers?.tap(start.x, start.y);
     const l = live.get(e.pointerId);
     if (!l || !handlers) return;
     live.delete(e.pointerId);
@@ -253,7 +287,12 @@ export const Touch = (() => {
     window.addEventListener('touchmove', swallow, { passive: false });
     window.addEventListener('gesturestart', swallow);
     window.addEventListener('dblclick', swallowTouch);
-    window.addEventListener('contextmenu', swallowTouch);
+    window.addEventListener('contextmenu', h.orbit ? swallow : swallowTouch);
+    if (h.orbit) window.addEventListener('wheel', e => {
+      if (!orbiting()) return;
+      e.preventDefault();
+      h.orbit!(0, Math.exp(-Math.max(-150, Math.min(150, e.deltaY)) * .0018));
+    }, { passive: false });
   }
 
   /** A thumb resting on the d-pad keeps walking, even across a doorway:
@@ -275,7 +314,7 @@ export const Touch = (() => {
       player's thumb (a warp, a minigame starting). */
   function clear() {
     if (handlers) for (const l of live.values()) for (const d of l.dirs) handlers.release(d);
-    live.clear();
+    live.clear(); gestures.clear();
   }
 
   // ---------- drawing ----------

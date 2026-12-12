@@ -2,6 +2,9 @@
    Starry ☆ Little Days — minigame registry
    ====================================================================== */
 
+import { ABCExpressMinigame } from './minigames/abcexpress';
+import { DuckCountMinigame } from './minigames/duckcount';
+import { PicnicPlusMinigame } from './minigames/picnicplus';
 import { AcroStarsMinigame } from './minigames/acrostars';
 import { ArtMinigame } from './minigames/art';
 import { BalletMinigame } from './minigames/ballet';
@@ -10,7 +13,10 @@ import { BubblePopMinigame } from './minigames/bubblepop';
 import { CookieHelperMinigame } from './minigames/cookiehelper';
 import { HopscotchMinigame, HOPSCOTCH_LETTERS } from './minigames/hopscotch';
 import { MathMinigame } from './minigames/math';
+import { PeekabooMinigame } from './minigames/peekaboo';
+import { RainbowRollMinigame } from './minigames/rainbowroll';
 import { RollerLabMinigame } from './minigames/rollerlab';
+import { SundaeMinigame } from './minigames/sundae';
 import { SchoolMinigame } from './minigames/school';
 import { ShellsMinigame } from './minigames/shells';
 import { StampStudioMinigame } from './minigames/stampstudio';
@@ -112,6 +118,35 @@ export const Minigames = (() => {
     label: 'Hopscotch Hero', energy: 8, minutes: 25, minEnergy: 10,
     keys: HOPSCOTCH_LETTERS,
     description: 'Hop the chalk course by matching each alphabet letter at your own pace.',
+  });
+
+  // The Toy Box is also available before starting a day, for free play.
+  const toy = { keys: ['left', 'right', 'action'], energy: 0, minutes: 10, minEnergy: 0, back: true, direct: true };
+  api.register('peekaboo', PeekabooMinigame, {
+    ...toy, label: PeekabooMinigame.label,
+    description: 'Spot the wiggly bunny ears behind the flowers.',
+  });
+  api.register('rainbowroll', RainbowRollMinigame, {
+    ...toy, label: RainbowRollMinigame.label,
+    description: 'Roll a ball down a rainbow lane and tumble two sets of pins.',
+  });
+  api.register('sundae', SundaeMinigame, {
+    ...toy, label: SundaeMinigame.label,
+    description: 'Stack four scoops of ice cream and pick a topping.',
+  });
+
+  const lesson = { ...toy, keys: [...toy.keys, 'up'] };
+  api.register('duckcount', DuckCountMinigame, {
+    ...lesson, label: DuckCountMinigame.label,
+    description: 'Count one to five ducklings by tapping each one once.',
+  });
+  api.register('abcexpress', ABCExpressMinigame, {
+    ...lesson, label: ABCExpressMinigame.label,
+    description: 'Match upper- and lowercase letters to an A–Z train of little objects.',
+  });
+  api.register('picnicplus', PicnicPlusMinigame, {
+    ...lesson, label: PicnicPlusMinigame.label,
+    description: 'Put two plates of apples together and find their sum up to five.',
   });
 
   return api;

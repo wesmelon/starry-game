@@ -5,11 +5,17 @@
 
 import { AudioSys } from './audio';
 import { SpriteLib } from './sprites';
+import { drawSwimmer } from './swimming';
 import { Maps } from './maps';
 import { Entities } from './entities';
 import { Minigames } from './minigames';
+import { backHit, lane } from './minigames/toy';
+import { drawToyBox, shelfHit, shelfSize, shelfStart, toyButton, toyShelf, toys } from './toybox';
+import type { ToyScene } from './three/toys';
 import { Touch } from './touch';
 import { UI } from './ui';
+import { WorldView } from './three/world';
+import { route } from './route';
 import type { ChoiceOpt } from './ui';
 import type { Animal, Dir, Minigame, Npc, Warp } from './types';
 
@@ -31,13 +37,13 @@ interface GState {
   flags: Record<string, boolean>;
   outfit: OutfitId;
 }
-interface NpcState {
+export interface NpcState {
   map: string; x: number; y: number; dir: Dir;
   homeX: number; homeY: number; wT: number; animT: number;
   moving: boolean; pauseT: number;
   tx: number | null; ty: number | null;
 }
-interface Anim {
+export interface Anim {
   type: string; t: number; dur: number;
   tx: number; ty: number; ox: number; oy: number;
   after?: () => void;
@@ -46,12 +52,12 @@ interface Anim {
   ang?: number;
   lastHop?: number;
 }
-interface Part {
+export interface Part {
   kind: string; x: number; y: number; vx: number; vy: number;
   t: number; dur: number; r?: number;
 }
 interface Cam { x: number; y: number; }
-type AnimState = { a: Animal; x: number; y: number; t: number; dir: Dir };
+export type AnimState = { a: Animal; x: number; y: number; t: number; dir: Dir };
 
 export const Game = (() => {
 
@@ -61,12 +67,16 @@ export const Game = (() => {
   const DAY_START = 7 * 60, DAY_END = 22 * 60;
 
   let canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D;
-  let state = 'title';          // title | play | minigame | book | journal | map | debug | summary
+  let state = 'title';          // title | play | toybox | minigame | book | journal | map | debug | summary
   let titleStarted = false, titleSel = 0;
+  let view: WorldView | null = null;
   let audioReady = false;
   let time = 0, last = 0;
   let mg: Minigame | null = null;   // active minigame
   let mgName = '';                  // ...and which one it is (the touch controls read its meta)
+  let toyOrigin: 'title' | 'play' | null = null;
+  let toySel = 0;
+  let toyScene: ToyScene | undefined;
   let bookSel = 0;
   let debugCol = 0, debugSel = 0;   // 0 = places, 1 = minigames
   const DEBUG_PLACES = () => Object.keys(Maps.DATA).map(id => ({ id, label: Maps.get(id).label }));
@@ -100,7 +110,7 @@ export const Game = (() => {
   let stats: { stars: number; lines: string[] } = { stars: 0, lines: [] };
 
   // ---------- player & npcs ----------
-  const player: { map: string; x: number; y: number; dir: Dir; moving: boolean; animT: number; swimming: boolean; riding: boolean } =
+  const player: { map: string; x: number; y: number; dir: Dir; heading?: number; moving: boolean; animT: number; swimming: boolean; riding: boolean } =
     { map: 'home', x: 4.5, y: 6.6, dir: 'down', moving: false, animT: 0, swimming: false, riding: false };
   const BIKE_HOME = { map: 'town', x: 12.5, y: 6.8 };
   const bike = { map: BIKE_HOME.map, x: BIKE_HOME.x, y: BIKE_HOME.y };
@@ -208,6 +218,7 @@ export const Game = (() => {
     UI.say('Starry', [OUTFIT_LINES[G.outfit][first ? 0 : 1]]);
   }
   function musicFor() {
+    if (toyOrigin) return 'shop';
     if (state === 'title') return titleStarted ? 'meadow' : 'home';
     if (state === 'summary') return 'night';
     const m = Maps.get(player.map);
@@ -251,17 +262,48 @@ export const Game = (() => {
                               'Yum yum, all gone! Full tummy, happy heart.']);
     });
   }
+  // Free play from the title never touches a save or starts the day.
+  // Opening the same box while out in town uses the usual fun rewards.
+  function showToyBox() {
+    state = 'toybox';
+    toyScene?.dispose();
+    if (view) toyScene = toyShelf(() => toySel);
+  }
+  function toyBoxKey(act: string) {
+    if (act === 'back' || act === 'toybox') {
+      toyScene?.dispose(); toyScene = undefined;
+      state = toyOrigin!;
+      toyOrigin = null;
+      AudioSys.sfx('blip');
+    } else if (act === 'left' || act === 'right' || act === 'up' || act === 'down') {
+      const previous = shelfStart(toySel);
+      const step = act === 'left' ? -1 : act === 'right' ? 1 : act === 'up' ? -shelfSize : shelfSize;
+      toySel = (toySel + step + toys.length) % toys.length;
+      if (shelfStart(toySel) !== previous) showToyBox();
+      AudioSys.sfx('blip');
+    } else if (act === 'action') {
+      AudioSys.sfx('confirm');
+      if (toyOrigin === 'title') runGame(toys[toySel], leaveGame);
+      else startFunGame({ name: 'Toy Box' }, toys[toySel]);
+    }
+  }
   /** Start a registered minigame. Everything the game needs afterwards
       (rewards, and the touch button layout) hangs off its name. */
   function runGame(name: string, done: (stars: number, perfect: boolean) => void) {
     mgName = name;
     state = 'minigame';
-    mg = Minigames.create(name, done);
+    const game: Minigame = Minigames.create(name, done);
+    mg = game;
+    toyScene?.dispose();
+    toyScene = view ? game.createScene?.() : undefined;
   }
   function leaveGame() {
+    AudioSys.stopSpeech();
+    toyScene?.dispose(); toyScene = undefined;
     mg = null;
     mgName = '';
-    state = 'play';
+    if (toyOrigin) showToyBox();
+    else state = 'play';
   }
   function startClass(type: string) {
     runGame(type, (stars: number, perfect: boolean) => endClass(type, stars, perfect));
@@ -679,20 +721,23 @@ export const Game = (() => {
     }
   }
 
-  function interact() {
+  function interact(goal?: WalkGoal) {
     if (anim) return;
     if (player.riding) return dismountHere();
-    const npc = npcNearFace();
+    // A projected tap is more specific than a general E press. A nearby
+    // friend shouldn't intercept a tap on the toy box or the bicycle.
+    const target = goal?.target;
+    const npc = goal ? (target?.kind === 'npc' && Entities.NPCS.find(n => n.id === target.id)) : npcNearFace();
     if (npc) return talkTo(npc);
-    const animal = animalNear();
+    const animal = goal ? (target?.kind === 'animal' && animState.find(s => s.a.id === target.id)) : animalNear();
     if (animal) return feedAnimal(animal);
-    if (bikeNear()) {
+    if ((!goal || target?.kind === 'bike') && bikeNear()) {
       player.riding = true;
       AudioSys.sfx('bell');
       award('zoom');
       return;
     }
-    const f = facingTile();
+    const f = goal ? { x: Math.floor(goal.x), y: Math.floor(goal.y) } : facingTile();
     const ch = Maps.tileAt(player.map, f.x, f.y);
     if (ch === 'b' || ch === 'v') {
       // Starry can snuggle in any time — a quick nap, or sleep the whole
@@ -1041,6 +1086,7 @@ export const Game = (() => {
     px: number; py: number;       // where she was at that check
     poke: boolean;                // press E on arrival
     target: WalkTarget;
+    turns: { x: number; y: number }[];
   }
   let walk: WalkGoal | null = null;
   const WALK_GIVE_UP = 8;         // seconds before she just stands still
@@ -1049,7 +1095,8 @@ export const Game = (() => {
   function stopWalking() { walk = null; }
   function walkToward(x: number, y: number) {
     const aim = aimAt(x, y);
-    walk = { x, y, t: 0, checkT: 0, px: player.x, py: player.y, poke: aim.poke, target: aim.target };
+    const turns = view ? route(player.map, player, { x, y }, blocked) : [];
+    walk = { x, y, t: 0, checkT: 0, px: player.x, py: player.y, poke: aim.poke, target: aim.target, turns };
     sparkles(x, y);               // a little "here?" twinkle where she is headed
   }
   /** What did that finger mean? Generous on purpose: a toddler aiming at
@@ -1057,6 +1104,10 @@ export const Game = (() => {
       about a sprite counts as "go and say hello". */
   const AIM = 1.25;
   function aimAt(x: number, y: number): { poke: boolean; target: WalkTarget } {
+    if (Maps.warpAt(player.map, Math.floor(x), Math.floor(y))) return { poke: false, target: null };
+    const ch = Maps.tileAt(player.map, Math.floor(x), Math.floor(y));
+    const poke = POKE_TILES.includes(ch) || STAND_TILES.includes(ch) || !!FLAVOR[ch];
+    if (view && poke && Maps.isSolid(player.map, Math.floor(x), Math.floor(y))) return { poke, target: null };
     for (const n of Entities.NPCS) {
       const ns = npcState[n.id];
       if (ns && ns.map === player.map && Math.hypot(ns.x - x, ns.y - y) < AIM)
@@ -1067,8 +1118,7 @@ export const Game = (() => {
         return { poke: true, target: { kind: 'animal', id: s.a.id } };
     if (bike.map === player.map && Math.hypot(bike.x - x, bike.y - y) < AIM)
       return { poke: true, target: { kind: 'bike' } };
-    const ch = Maps.tileAt(player.map, Math.floor(x), Math.floor(y));
-    return { poke: POKE_TILES.includes(ch) || STAND_TILES.includes(ch) || !!FLAVOR[ch], target: null };
+    return { poke, target: null };
   }
   /** Where the thing she is chasing is right now, if it is still about. */
   function targetSpot(t: WalkTarget): { x: number; y: number } | null {
@@ -1089,10 +1139,13 @@ export const Game = (() => {
     // keep the goal on whoever she is going to see, even as they potter about
     const spot = targetSpot(w.target);
     if (spot) { w.x = spot.x; w.y = spot.y; }
-    const dx = w.x - player.x, dy = w.y - player.y;
+    while (w.turns.length && Math.hypot(w.turns[0].x - player.x, w.turns[0].y - player.y) < (player.riding ? .19 : .12))
+      w.turns.shift();
+    const toward = w.turns[0] || w;
+    const dx = toward.x - player.x, dy = toward.y - player.y;
     const dist = Math.hypot(dx, dy);
     // stop a little short of a thing, so she is beside it and can face it
-    if (dist < (w.poke ? 0.85 : 0.25)) { arrive(w); return none; }
+    if (!w.turns.length && dist < (w.poke ? 0.85 : 0.25)) { arrive(w); return none; }
     if (w.t > WALK_GIVE_UP) { stopWalking(); return none; }
     // a wall she cannot get around: arrive where she is, kindly
     w.checkT += dt;
@@ -1110,7 +1163,8 @@ export const Game = (() => {
     const dx = w.x - player.x, dy = w.y - player.y;
     if (Math.abs(dx) > 0.15 || Math.abs(dy) > 0.15)
       player.dir = Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
-    if (!fade && !anim) interact();
+    if (view && Math.hypot(dx, dy) > 1.16) return;
+    if (!fade && !anim) interact(view ? w : undefined);
   }
 
   // ---------- movement ----------
@@ -1124,7 +1178,7 @@ export const Game = (() => {
     if (held.has('right')) dx += 1;
     if (held.has('up')) dy -= 1;
     if (held.has('down')) dy += 1;
-    return { dx, dy };
+    return view ? view.stage.direction(dx, dy) : { dx, dy };
   }
   function canSwim() { return G.skills.swim >= 1; }
   function blocked(x: number, y: number) {
@@ -1147,13 +1201,23 @@ export const Game = (() => {
       const len = Math.hypot(dx, dy) || 1;
       const nx = player.x + (dx / len) * speed;
       const ny = player.y + (dy / len) * speed;
+      const fromX = player.x, fromY = player.y;
       if (!blocked(nx, player.y)) player.x = nx;
       if (!blocked(player.x, ny)) player.y = ny;
       player.dir = Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'left' : dx > 0 ? 'right' : player.dir)
                                                 : (dy < 0 ? 'up' : 'down');
+      player.heading = Math.atan2(dx, dy);
       player.animT += dt;
       stepT -= dt;
-      if (stepT <= 0 && !player.swimming && !player.riding) { AudioSys.sfx('step'); stepT = 0.34; }
+      if (stepT <= 0 && (fromX !== player.x || fromY !== player.y)) {
+        if (player.riding) AudioSys.sfx('pedal');
+        else {
+          const tile = Maps.tileAt(player.map, Math.floor(player.x), Math.floor(player.y - .15));
+          const surface = tile === '.' ? Maps.get(player.map).base : tile;
+          AudioSys.sfx('step', player.swimming ? 'water' : surface);
+        }
+        stepT = player.swimming ? .484 : .312;
+      }
       // a friendly word when bumping into water you can't enter
       if (waterHintT <= 0) {
         const f = facingTile();
@@ -1184,6 +1248,7 @@ export const Game = (() => {
   }
   function doWarp(w: Warp, carryBike = false) {
     dropInput();
+    AudioSys.sfx('door');
     fadeTo(() => {
       player.map = w.map;
       player.x = w.x + 0.5;
@@ -1326,7 +1391,26 @@ export const Game = (() => {
     } else if (state === 'summary') {
       summaryT += dt;
     }
-    if (audioReady) AudioSys.play(musicFor());
+    if (audioReady) {
+      AudioSys.play(musicFor());
+      updateAmbience(dt);
+    }
+  }
+
+  let listenT = 0;
+  function updateAmbience(dt: number) {
+    listenT -= dt;
+    if (listenT > 0) return;
+    listenT = .165;
+    const id = state === 'title' && view ? 'town' : state === 'play' ? player.map : '';
+    // The pond and shoreline move in the stereo field as the view turns.
+    const beach = id === 'beach', pond = id === 'town';
+    const dx = pond ? 10 - player.x : 0, dy = (beach ? 21 : 26) - player.y;
+    const angle = view?.stage.yaw || 0;
+    const pan = (dx * Math.cos(angle) - dy * Math.sin(angle)) / Math.max(1, Math.hypot(dx, dy));
+    const water = beach ? Math.max(.26, 1 - Math.max(0, dy) / 18)
+      : pond ? Math.min(.61, Math.max(0, 1 - Math.hypot(dx, dy) / 12)) : 0;
+    AudioSys.listen(id && Maps.get(id).outdoor ? id : '', hour() >= 19.5, water, pan);
   }
 
   // ---------- drawing ----------
@@ -1526,38 +1610,30 @@ export const Game = (() => {
     drawParts(cam);
     drawButterflies(cam);
     // interaction hint
-    if (state === 'play' && !UI.active() && !fade && !player.riding && !anim) {
-      const npc = npcNearFace();
-      const f = facingTile();
-      const ch = Maps.tileAt(player.map, f.x, f.y);
-      const here = Maps.tileAt(player.map, Math.floor(player.x), Math.floor(player.y - 0.15));
-      if (npc || animalNear() || bikeNear() || POKE_TILES.includes(ch) ||
-          STAND_TILES.includes(here) || FLAVOR[ch]) {
-        const bx = player.x * T - cam.x, by = (player.y - 1) * T - cam.y - 46;
-        ctx.fillStyle = 'rgba(255,250,240,.92)';
-        ctx.beginPath(); ctx.arc(bx, by, 13, 0, 7); ctx.fill();
-        ctx.font = '700 15px "Comic Sans MS", sans-serif';
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#b85c8a'; ctx.fillText('E', bx, by + 1);
-      }
+    if (showHint()) {
+      const bx = player.x * T - cam.x, by = (player.y - 1) * T - cam.y - 46;
+      ctx.fillStyle = 'rgba(255,250,240,.92)';
+      ctx.beginPath(); ctx.arc(bx, by, 13, 0, 7); ctx.fill();
+      ctx.font = '700 15px "Comic Sans MS", sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#b85c8a'; ctx.fillText('E', bx, by + 1);
     }
     UI.drawTint(ctx, G.tmin, !!map.outdoor);
+  }
+
+  function showHint() {
+    if (state !== 'play' || UI.active() || fade || player.riding || anim) return false;
+    const f = facingTile();
+    const ch = Maps.tileAt(player.map, f.x, f.y);
+    const here = Maps.tileAt(player.map, Math.floor(player.x), Math.floor(player.y - 0.15));
+    return !!(npcNearFace() || animalNear() || bikeNear() || POKE_TILES.includes(ch) ||
+              STAND_TILES.includes(here) || FLAVOR[ch]);
   }
 
   function drawPlayer(cam: Cam) {
     const sx = player.x * T - cam.x, sy = player.y * T - cam.y;
     if (player.swimming) {
-      const c = SpriteLib.chr('starry', player.dir, 0);
-      const w = c.width * SpriteLib.SCALE;
-      const bob = Math.sin(time * 2.4) * 2;
-      ctx.fillStyle = 'rgba(255,255,255,.35)';
-      ctx.beginPath();
-      ctx.ellipse(sx, sy - 2, 20 + Math.sin(time * 3) * 2, 8, 0, 0, 7);
-      ctx.fill();
-      const srcRows = 8;   // head + shoulders peeking out of the water
-      ctx.drawImage(c, 0, 0, c.width, srcRows,
-        Math.floor(sx - w / 2), Math.floor(sy - srcRows * SpriteLib.SCALE - 6 + bob),
-        w, srcRows * SpriteLib.SCALE);
+      drawSwimmer(ctx, player.dir, sx, sy - 4, SpriteLib.SCALE, time, player.moving);
       return;
     }
     if (player.riding) {
@@ -1642,19 +1718,40 @@ export const Game = (() => {
 
   function draw() {
     const W = canvas.width, H = canvas.height;
+    if (view) {
+      ctx.clearRect(0, 0, W, H);
+      view.stage.showWorld(!!toyScene || (state !== 'minigame' && state !== 'summary'));
+      if (toyScene) {
+        toyScene.animate(time);
+        view.stage.renderToy(toyScene.scene, toyScene.camera);
+      }
+    }
     if (state === 'title') {
-      UI.drawTitle(ctx, time, hasSave(), titleSel, titleStarted);
+      if (view) view.title(ctx, time, hasSave(), titleSel);
+      else UI.drawTitle(ctx, time, hasSave(), titleSel, titleStarted);
+    } else if (state === 'toybox') {
+      drawToyBox(ctx, toySel, !!toyScene, !UI.hasToast());
+      ctx.save(); ctx.translate(0, 630); UI.drawToasts(ctx); ctx.restore();
     } else if (state === 'minigame' && mg) {
-      mg.draw(ctx);
+      mg.draw(ctx, !!toyScene);
       UI.drawToasts(ctx);
     } else if (state === 'summary') {
       UI.drawSummary(ctx, G, summaryInfo!, summaryT);
     } else {
-      drawWorld();
-      UI.drawHUD(ctx, { ...gview(), tmin: G.tmin });
-      UI.drawLocation(ctx, locLabel, locT);
+      if (view) {
+        view.draw(ctx, {
+          time, day: gview(), outfit: G.outfit, toys: G.toys, fed: G.fedDay,
+          player, animals: animState, npcs: npcState, bike, parts, anim, walk,
+          butterflies: BFLY[player.map] || [], hint: showHint(),
+          free: state === 'play' && !UI.active() && !fade && !anim,
+        });
+      } else {
+        drawWorld();
+        UI.drawHUD(ctx, { ...gview(), tmin: G.tmin });
+        UI.drawLocation(ctx, locLabel, locT);
+      }
       UI.drawDialog(ctx);
-      UI.drawToasts(ctx);
+      UI.drawToasts(ctx, !!view);
       if (state === 'book') UI.drawBook(ctx, G, bookSel);
       if (state === 'journal') UI.drawJournal(ctx, gview());
       if (state === 'map') UI.drawMap(ctx, {
@@ -1665,10 +1762,15 @@ export const Game = (() => {
       });
       if (state === 'debug') UI.drawDebugMenu(ctx, { places: DEBUG_PLACES(), games: DEBUG_GAMES(), col: debugCol, sel: debugSel });
     }
+    if (canOpenToys()) {
+      toyButton(state === 'title', !view, state === 'title' && hasSave()).draw(ctx,
+        state === 'title' && titleSel === (hasSave() ? 2 : 1));
+    }
     Touch.draw(ctx);          // the on-screen d-pad and buttons, on tablets
-    if (fade) {
-      const a = fade.t < fade.dur ? fade.t / fade.dur : 1 - (fade.t - fade.dur) / fade.dur;
-      ctx.fillStyle = `rgba(20,16,38,${Math.max(0, Math.min(1, a)).toFixed(3)})`;
+    const opacity = fade ? 1 - Math.abs(1 - fade.t / fade.dur) : 0;
+    if (view) view.stage.fade(opacity); // also fade the scenery outside the UI canvas
+    else if (fade) {
+      ctx.fillStyle = `rgba(20,16,38,${opacity.toFixed(3)})`;
       ctx.fillRect(0, 0, W, H);
     }
   }
@@ -1684,6 +1786,7 @@ export const Game = (() => {
   };
   const SCREEN_MAP: Record<string, string> = {
     KeyB: 'book', KeyJ: 'journal', KeyM: 'map', KeyN: 'music', Backquote: 'debug',
+    KeyQ: 'turnLeft', KeyR: 'turnRight', KeyC: 'resetView', KeyP: 'toybox',
   };
   const NAV = ['left', 'right', 'up', 'down', 'action', 'back'];
   function keyLetter(code: string): string | null {
@@ -1694,14 +1797,19 @@ export const Game = (() => {
     G = freshG();
     applyOutfit();
     stats = { stars: 0, lines: [] };
-    player.map = 'home'; player.x = 4.5; player.y = 6.6; player.dir = 'down';
+    // In 3D we start right outside the cottage, in the garden from the title.
+    player.map = view ? 'town' : 'home';
+    player.x = view ? 9.65 : 4.5; player.y = view ? 8.43 : 6.6; player.dir = 'down';
     player.swimming = false; player.riding = false;
     bike.map = BIKE_HOME.map; bike.x = BIKE_HOME.x; bike.y = BIKE_HOME.y;
     placeNPCs();
     fadeTo(() => {
       state = 'play';
       setLocation('Monday — Day 1');
-      UI.say('Mom', [
+      if (view) {
+        UI.toast(Touch.on() ? 'Tap to walk · Drag to turn · Pinch to zoom' : 'Click to walk · Drag to turn · Scroll to zoom', 'star');
+        UI.toast('Hop on your pink bike for a ride!', 'bike');
+      } else UI.say('Mom', [
         'Good morning, my little star! ☆',
         'Today is Monday — a school day! Circle time with Ms. Bloom starts at 9.',
         'Walk with the arrow keys, and press E to talk to people and poke at things.',
@@ -1738,6 +1846,10 @@ export const Game = (() => {
     UI.toast(on ? 'Music on ♪' : 'Music off', 'note');
   }
 
+  function canOpenToys() {
+    return !fade && ((state === 'title' && titleStarted) || (state === 'play' && !anim && !UI.active()));
+  }
+
   /** One action, from a key or from a finger. */
   function doAction(act: string, repeat = false) {
     if (repeat && state !== 'play') return;
@@ -1745,15 +1857,36 @@ export const Game = (() => {
       // a game keeps the screen to itself: only music escapes, and the
       // sticker book and friends stay shut until it is over
       if (act === 'music') { toggleMusic(); return; }
+      if (act === 'back' && Minigames.meta(mgName)?.direct) {
+        if (mg.phase === 'result') mg.key('action');
+        else leaveGame();
+        return;
+      }
       if (NAV.includes(act) || /^[a-z]$/.test(act)) mg.key(act);
       return;
     }
     if (act === 'music') { toggleMusic(); return; }
+    if (act === 'sound') { AudioSys.toggleMute(); return; }
+    if (act === 'full') {
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+      else void document.documentElement.requestFullscreen().catch(() => {});
+      return;
+    }
+    if (state === 'toybox') { toyBoxKey(act); return; }
+    if (act === 'toybox' && !repeat && canOpenToys()) {
+      dropInput();
+      toyOrigin = state === 'title' ? 'title' : 'play';
+      AudioSys.sfx('select');
+      showToyBox();
+      return;
+    }
     if (state === 'title') {
+      if (fade) return;
       if (!titleStarted) { titleStarted = true; AudioSys.sfx('confirm'); return; }
       const n = hasSave() ? 2 : 1;
-      if (act === 'up' || act === 'down') { titleSel = (titleSel + 1) % n; AudioSys.sfx('blip'); }
+      if (act === 'up' || act === 'down') { titleSel = (titleSel + (act === 'up' ? n : 1)) % (n + 1); AudioSys.sfx('blip'); }
       if (act === 'action') {
+        if (titleSel === n) { doAction('toybox'); return; }
         AudioSys.sfx('confirm');
         if (hasSave() && titleSel === 0) continueGame();
         else newGame();
@@ -1796,6 +1929,13 @@ export const Game = (() => {
     }
     // play state
     if (UI.active()) { if (NAV.includes(act) && !repeat) UI.dialogKey(act); return; }
+    if (view && !repeat && !fade && !anim) {
+      if (act === 'turnLeft' || act === 'turnRight') {
+        view.stage.turn((act === 'turnLeft' ? -1 : 1) * Math.PI / 4);
+        AudioSys.sfx('turn'); return;
+      }
+      if (act === 'resetView') { view.stage.reset(); AudioSys.sfx('turn'); return; }
+    }
     if (act === 'book') { state = 'book'; AudioSys.sfx('select'); return; }
     if (act === 'journal') { state = 'journal'; AudioSys.sfx('select'); return; }
     if (act === 'map') { state = 'map'; AudioSys.sfx('select'); return; }
@@ -1807,10 +1947,27 @@ export const Game = (() => {
   /** A finger that landed on the picture instead of a button. Each
       screen decides what a poke there means. */
   function tapAt(x: number, y: number) {
-    if (state === 'minigame') { if (mg && mg.touch) mg.touch(x, y); return; }
+    if (state === 'toybox') {
+      if (backHit(x, y)) doAction('back');
+      else if (shelfHit(x, y)) doAction('down');
+      else if (y > 134 && y < 647) { toySel = shelfStart(toySel) + lane(x); doAction('action'); }
+      return;
+    }
+    if (state === 'minigame') {
+      if (Minigames.meta(mgName)?.direct && backHit(x, y)) doAction('back');
+      else mg?.touch?.(x, y);
+      return;
+    }
+    if (canOpenToys() && toyButton(state === 'title', !view, state === 'title' && hasSave()).hit(x, y)) {
+      doAction('toybox'); return;
+    }
+    if (view && (state === 'title' || state === 'play') && !UI.active() && !fade && !anim) {
+      const control = view.controls.hit(x, y);
+      if (control) { doAction(control); return; }
+    }
     if (state === 'title') {
       if (!titleStarted) { doAction('action'); return; }
-      const i = UI.titleHit(x, y, hasSave());
+      const i = view ? view.titleHit(x, y, hasSave()) : UI.titleHit(x, y, hasSave());
       if (i < 0) return;
       titleSel = i;
       doAction('action');
@@ -1830,7 +1987,7 @@ export const Game = (() => {
     // the ground under whoever was tapped, not at their hat.
     if (anim || fade) return;
     const cam = camera();
-    const wx = (x + cam.x) / T, wy = (y + 14 + cam.y) / T;
+    const { x: wx, y: wy } = view ? view.pick(x, y) : { x: (x + cam.x) / T, y: (y + 14 + cam.y) / T };
     if (wx < 0 || wy < 0) return;
     const size = Maps.size(player.map);
     if (wx > size.w || wy > size.h) return;
@@ -1859,6 +2016,7 @@ export const Game = (() => {
       dialog: UI.active(),
       keys: meta ? meta.keys : undefined,
       back: !!(meta && meta.back),
+      direct: !!meta?.direct,
       letters: !!mg && mg.inputMode === 'letters',
       phase: mg ? mg.phase : undefined,
       musicOn: AudioSys.musicOn,
@@ -1867,10 +2025,16 @@ export const Game = (() => {
 
   // ---------- boot ----------
   function loop(ts: number) {
-    const dt = Math.min(0.05, (ts - last) / 1000 || 0.016);
+    // A slower GPU shouldn't slow walking or fades to a crawl. Keep each
+    // collision step <= 50 ms and don't catch up a whole backgrounded day.
+    const elapsed = Math.max(0, (ts - last) / 1000 || .016);
     last = ts;
-    time += dt;
-    update(dt);
+    const dt = Math.min(view && (state === 'play' || state === 'title' || toyScene) ? .15 : .05, elapsed);
+    const steps = Math.max(1, Math.ceil(dt / .05));
+    for (let i = 0; i < steps; i++) {
+      time += dt / steps;
+      update(dt / steps);
+    }
     draw();
     requestAnimationFrame(loop);
   }
@@ -1881,17 +2045,24 @@ export const Game = (() => {
     ctx.imageSmoothingEnabled = false;
     SpriteLib.build();
     Maps.init();
+    view = WorldView.open(canvas);
+    if (view) titleStarted = true;
     G = freshG();
     applyOutfit();
     window.addEventListener('keydown', onKey);
     window.addEventListener('keyup', onKeyUp);
-    window.addEventListener('blur', () => { dropInput(); Touch.clear(); });
+    window.addEventListener('blur', () => { dropInput(); Touch.clear(); AudioSys.stopSpeech(); });
     Touch.attach(canvas, {
       context: touchContext,
       press: (act: string) => doAction(act),
       release: (act: string) => held.delete(act),
       tap: tapAt,
       wake: wakeAudio,
+      orbit: view ? (dx, zoom) => {
+        if (state !== 'play' || UI.active() || anim || fade) return;
+        view?.stage.turn(-dx * .008);
+        view?.stage.zoomBy(zoom);
+      } : undefined,
     });
     requestAnimationFrame(loop);
   }
@@ -1900,9 +2071,9 @@ export const Game = (() => {
       console — never used by the game itself. */
   function peek() {
     return {
-      state, game: mgName, map: player.map,
+      state, game: mgName, phase: mg?.phase, map: player.map, swimming: player.swimming,
       x: player.x, y: player.y, dir: player.dir,
-      walking: !!walk, talking: UI.active(),
+      walking: !!walk, talking: UI.active(), camera: view?.stage.yaw,
     };
   }
 

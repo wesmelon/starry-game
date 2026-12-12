@@ -5,8 +5,10 @@ description: Use when adding an NPC (villager, teacher, shopkeeper, friend) or a
 
 # Add an NPC or critter
 
-Characters live in two files: pixel art in `src/sprites.ts`, behavior in
-`src/entities.ts`. `npm run check` validates placement and dialogue shape,
+Pixel art lives in `src/sprites.ts`, behavior in `src/entities.ts`.
+In `src/three/characters.ts`, `Doll` reads the same character palette;
+check any character-specific hair, clothes and accessories there.
+For a new critter kind, add its colours and silhouette to `pet` too. `npm run check` validates placement and dialogue shape,
 so run it after every step.
 
 ## NPC recipe

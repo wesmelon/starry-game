@@ -4,6 +4,8 @@
    no audio files. Songs are note lists; a lookahead scheduler plays them.
    ====================================================================== */
 
+import { Soundscape } from './soundscape';
+
 /** [note name | 'R' | 'A4+C5' stack | perc letter, duration in beats] */
 export type Note = [string, number];
 export interface Track {
@@ -238,6 +240,9 @@ export const AudioSys = (() => {
   let ctx: AudioContext | null = null;
   let master: GainNode, musicBus: GainNode, sfxBus: GainNode, noiseBuf: AudioBuffer;
   let song: Song | null = null, songName = '', musicOn = true;
+  let ambience: Soundscape | null = null, muted = false;
+  let mallet: PeriodicWave, reed: PeriodicWave;
+  const volume = .57;
   let trackState: { idx: number; time: number }[] = [];
   const LOOKAHEAD = 0.18, TICK_MS = 45;
 
@@ -245,13 +250,35 @@ export const AudioSys = (() => {
     if (ctx) return;
     const AC = window.AudioContext || (window as any).webkitAudioContext;
     ctx = new AC() as AudioContext;
-    master = ctx.createGain(); master.gain.value = 0.55; master.connect(ctx.destination);
-    musicBus = ctx.createGain(); musicBus.gain.value = 1; musicBus.connect(master);
-    sfxBus = ctx.createGain(); sfxBus.gain.value = 0.9; sfxBus.connect(master);
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -13; limiter.knee.value = 9; limiter.ratio.value = 4;
+    limiter.connect(ctx.destination);
+    master = ctx.createGain(); master.gain.value = muted ? 0 : volume; master.connect(limiter);
+    const mix = ctx.createGain(); mix.connect(master);
+    musicBus = ctx.createGain(); musicBus.gain.value = musicOn ? .72 : 0;
+    const warmth = ctx.createBiquadFilter();
+    warmth.type = 'lowpass'; warmth.frequency.value = 3950;
+    musicBus.connect(warmth).connect(mix);
+    sfxBus = ctx.createGain(); sfxBus.gain.value = .88; sfxBus.connect(mix);
+    // Independent left/right reflections and a short, diffuse room tail.
+    const room = ctx.createConvolver(), wet = ctx.createGain();
+    const impulse = ctx.createBuffer(2, Math.floor(ctx.sampleRate * .84), ctx.sampleRate);
+    for (let channel = 0; channel < 2; channel++) {
+      const data = impulse.getChannelData(channel);
+      for (let i = Math.floor(ctx.sampleRate * .018); i < data.length; i++)
+        data[i] = (Math.random() * 2 - 1) * (1 - i / data.length) ** 3;
+    }
+    room.buffer = impulse; wet.gain.value = .213;
+    mix.connect(room).connect(wet).connect(master);
+    mallet = ctx.createPeriodicWave(new Float32Array(6), new Float32Array([0, 1, .14, .055, .173, .036]));
+    reed = ctx.createPeriodicWave(new Float32Array(5), new Float32Array([0, 1, .061, .18, .032]));
+    ambience = new Soundscape(ctx, master);
     // shared noise buffer for percussion / splashes
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 0.25, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    // Some browsers populate the list asynchronously on the first call.
+    window.speechSynthesis?.getVoices();
     setInterval(tick, TICK_MS);
     if (songName) { const n = songName; songName = ''; play(n); }
   }
@@ -266,9 +293,36 @@ export const AudioSys = (() => {
   }
   function stop() { song = null; songName = ''; }
 
+  // The little lessons can use an installed English voice. Never ask
+  // for a remote voice, and never make a turn depend on speech events.
+  let narration: SpeechSynthesisUtterance | undefined;
+  function stopSpeech() {
+    if (!narration) return;
+    narration = undefined;
+    window.speechSynthesis.cancel();
+  }
+  function speak(words: string) {
+    if (!ctx || muted || document.hidden || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+    const voices = window.speechSynthesis.getVoices().filter(v => v.localService && /^en([-_]|$)/i.test(v.lang));
+    const voice = voices.find(v => v.lang === 'en-US') || voices[0];
+    if (!voice) return;
+    stopSpeech();
+    const line = new SpeechSynthesisUtterance(words);
+    line.lang = voice.lang; line.voice = voice;
+    line.rate = .88; line.volume = .86;
+    line.onend = line.onerror = () => { if (narration === line) narration = undefined; };
+    narration = line;
+    window.speechSynthesis.speak(line);
+  }
+
+  function toggleMute() {
+    muted = !muted;
+    if (muted) stopSpeech();
+    if (ctx) master.gain.setTargetAtTime(muted ? 0 : volume, ctx.currentTime, .026);
+  }
   function toggleMusic() {
     musicOn = !musicOn;
-    if (musicBus) musicBus.gain.value = musicOn ? 1 : 0;
+    if (ctx) musicBus.gain.setTargetAtTime(musicOn ? .72 : 0, ctx.currentTime, .043);
     return musicOn;
   }
 
@@ -296,13 +350,14 @@ export const AudioSys = (() => {
   function voice(tr: Track, f: number, t: number, dur: number) {
     if (!f || !ctx) return;
     const o = ctx.createOscillator();
-    o.type = tr.wave as OscillatorType;
+    if (tr.wave === 'sine') o.type = 'sine';
+    else o.setPeriodicWave(tr.env === 'pluck' || tr.wave === 'square' ? mallet : reed);
     o.frequency.value = f;
     const g = ctx.createGain();
     const v = tr.vol;
     g.gain.setValueAtTime(0.0001, t);
     if (tr.env === 'pluck') {
-      const tail = tr.decay || 0.3;
+      const tail = (tr.decay || .3) * 1.56;
       g.gain.linearRampToValueAtTime(v, t + 0.006);
       g.gain.exponentialRampToValueAtTime(0.0001, t + tail);
       o.start(t); o.stop(t + tail + 0.05);
@@ -313,7 +368,9 @@ export const AudioSys = (() => {
       g.gain.linearRampToValueAtTime(0.0001, end);
       o.start(t); o.stop(end + 0.05);
     }
-    o.connect(g); g.connect(musicBus);
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = tr.wave === 'sine' ? 0 : tr.wave === 'square' ? -.38 : .145;
+    o.connect(g).connect(pan).connect(musicBus);
   }
 
   function percHit(kind: string, t: number, vol: number) {
@@ -369,7 +426,9 @@ export const AudioSys = (() => {
 
   const now = () => (ctx as AudioContext).currentTime;
   const SFX: Record<string, (arg?: any) => void> = {
-    blip()    { tone(620, now(), 0.05, 'square', 0.05); },
+    blip()    { tone(490 + Math.random() * 80, now(), .094, 'sine', .071, 726); },
+    turn()    { tone(784, now(), .134, 'sine', .069, 988); },
+    door()    { jingle([['G5', 0, .53], ['D6', .25, .878]]); },
     select()  { tone(freq('E5'), now(), 0.07, 'triangle', 0.14); },
     confirm() { jingle([['C5',0,.5],['E5',.5,.5],['G5',1,.9]]); },
     deny()    { tone(180, now(), 0.18, 'square', 0.07, 130); },
@@ -377,7 +436,9 @@ export const AudioSys = (() => {
     sticker() { jingle([['C5',0,.4],['E5',.3,.4],['G5',.6,.4],['C6',.9,.4],['E6',1.2,1.4]]); },
     fanfare() { jingle([['C5',0,.5],['E5',.5,.5],['G5',1,.5],['C6',1.5,1],['G5',2.5,.5],['C6',3,2]]); },
     splash()  { noiseHit(now(), 0.30, 0.22, 900); tone(300, now(), 0.18, 'sine', 0.1, 80); },
-    step()    { noiseHit(now(), 0.03, 0.035, 3000); },
+    step(tile) { ambience?.step(tile || 'p'); },
+    pedal()   { tone(382, now(), .068, 'sine', .029, 315);
+                tone(619, now() + .097, .061, 'sine', .019, 503); },
     yay()     { jingle([['G5',0,.3],['C6',.25,.8]]); },
     pop()     { tone(900, now(), 0.06, 'sine', 0.15, 1400); },
     sleep()   { jingle([['C6',0,.7],['G5',.7,.7],['E5',1.4,.7],['C5',2.1,1.6]]); },
@@ -397,6 +458,22 @@ export const AudioSys = (() => {
     neigh()   { tone(700, now(), 0.3, 'sawtooth', 0.05, 450);
                 tone(500, now() + 0.28, 0.18, 'sawtooth', 0.04, 380); },
     note(n)   { tone(freq(n), now(), 0.5, 'triangle', 0.18); },
+    toot()    { for (const d of [0, .184]) {
+                  tone(587, now() + d, .284, 'sine', .129, 660);
+                  tone(880, now() + d, .226, 'sine', .049, 988);
+                } },
+    hop()     { tone(350, now(), .24, 'sine', .16, 1060);
+                tone(760, now() + .13, .18, 'triangle', .08, 1260); },
+    roll()    { for (let i = 0; i < 8; i++) {
+                  tone(143 + i * 9, now() + i * .078, .143, 'triangle', .07, 84);
+                } },
+    pins()    { for (const [i, f] of [587, 740, 880, 1175].entries()) {
+                  const t = now() + .058 * i;
+                  noiseHit(t, .052, .044, 810);
+                  tone(f, t, .27, 'sine', .145, f * .97);
+                } },
+    scoop()   { tone(360, now(), .21, 'sine', .14, 978);
+                tone(605, now() + .095, .24, 'sine', .085, 1350); },
     sparkle() { jingle([['B5',0,.25],['E6',.18,.25],['A6',.36,.55]]); },
     ride()    { jingle([['C5',0,.3],['E5',.25,.3],['G5',.5,.3],['E5',.75,.3],['C5',1,.55]]); },
   };
@@ -404,6 +481,10 @@ export const AudioSys = (() => {
   function sfx(name: string, arg?: any) { if (ctx && ctx.state === 'running' && SFX[name]) SFX[name](arg); }
   function resume() { if (ctx && ctx.state === 'suspended') ctx.resume(); }
 
-  return { init, play, stop, sfx, toggleMusic, resume,
+  function listen(map: string, night: boolean, water: number, pan: number) {
+    ambience?.listen(map, night, water, pan);
+  }
+  return { init, play, stop, sfx, toggleMusic, resume, toggleMute, listen, speak, stopSpeech,
+           get muted() { return muted; },
            get songName() { return songName; }, get musicOn() { return musicOn; }, _SONGS: SONGS };
 })();

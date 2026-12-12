@@ -3,6 +3,8 @@
    Shared domain types used across the game's modules.
    ====================================================================== */
 
+import type { ToyScene } from './three/toys';
+
 export type Dir = 'up' | 'down' | 'left' | 'right';
 export type Action = Dir | 'action' | 'back';
 
@@ -100,7 +102,10 @@ export interface Minigame {
       around it (an intro screen only needs the big E button). */
   phase?: string;
   update(dt: number): void;
-  draw(g: CanvasRenderingContext2D): void;
+  /** Optional 3D set; draw still supplies the HUD, or the entire
+      picture without WebGL. The main loop owns the set's lifetime. */
+  createScene?(): ToyScene;
+  draw(g: CanvasRenderingContext2D, in3D?: boolean): void;
   key(act: string): void;
   /** a finger tap at canvas coordinates, when it missed every
       on-screen button (see src/touch.ts) */

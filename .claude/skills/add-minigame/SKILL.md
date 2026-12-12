@@ -1,6 +1,6 @@
 ---
 name: add-minigame
-description: Use when adding a new minigame to Starry Little Days, changing how an existing minigame plays, scores, or is launched, or wiring a game to an NPC, tile, or the class schedule. Covers the game class, registration metadata, all four launcher styles, the input model, and verification.
+description: Use when adding a new minigame to Starry Little Days, changing how an existing minigame plays, scores, or is launched, or wiring a game to an NPC, tile, or the class schedule. Covers the game class, registration metadata, launcher styles, the input model, and verification.
 ---
 
 # Add a minigame
@@ -33,7 +33,7 @@ with a smoke-verified worked example.
    });
    ```
 
-3. Give it one launcher in the world (four styles below).
+3. Give it one launcher in the world (styles below).
 4. Add a row to the `## Current games` table in `MINIGAMES.md`.
 5. `npm run check` — must pass. `dev/check.js` fails on incomplete
    metadata or launchers referencing unregistered names; `dev/smoke.js`
@@ -160,6 +160,25 @@ a skill ladder in `Entities.SKILLS`, milestone stickers in `endClass`'s
 `milestones` map, a teacher NPC with `teaches: 'mygame'`, and reminder
 toasts in `updateClock` if it deserves one. check.js verifies `teaches`
 has both a CLASS_INFO entry and a registered game of the same name.
+
+**E — Toy Box** (`src/toybox.ts`): two shelves of three; the top-right
+button or ↑/↓ changes shelf. Keep the `toys` list in complete rows
+of three and update shelf labels, models and classic drawings together.
+Free play from the title must not load or change a day; during play
+the box uses `startFunGame`.
+
+## 3D minigames
+
+Implement `createScene(): ToyScene` (`src/three/toys.ts`). Build once,
+animate from game state, and let main.ts dispose the set. Draw the HUD
+in `draw(g, in3D = false)` and a full fallback picture when not in 3D.
+See `swim.ts` for standard controls. `ToyGame` (`src/minigames/toy.ts`)
+defaults to three big targets. Override `choices`, `target(i)` and
+`touch` for other layouts. Register `direct: true, back: true` to replace
+the stock pads with the picture and a return arrow. Keep keyboard keys
+and a real helper turn on idle. `LearningToy` and `BlockLesson` in
+`learning.ts` add replay (include `up` in keys) and answer blocks.
+See `MINIGAMES.md` and `tests/world.js`.
 
 ## Input model — read before designing
 

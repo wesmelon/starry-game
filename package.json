@@ -1,17 +1,22 @@
 {
   "name": "starry-little-days",
   "version": "1.0.0",
-  "description": "A cozy toddler life sim, procedurally drawn and chiptuned, in TypeScript.",
+  "description": "A cozy life sim with a rotatable Three.js world, pixel-art minigames and live Web Audio.",
   "private": true,
   "scripts": {
     "typecheck": "tsc --noEmit",
     "bundle": "esbuild src/main.ts --bundle --format=iife --target=es2020 --outfile=dist/game.js",
     "build": "npm run typecheck && npm run bundle",
     "watch": "esbuild src/main.ts --bundle --format=iife --target=es2020 --outfile=dist/game.js --watch",
-    "check": "npm run build && node dev/check.js && node dev/smoke.js"
+    "check:world": "esbuild tests/world.js --bundle --platform=node --outfile=dist/world-test.cjs --log-level=warning && node dist/world-test.cjs",
+    "check": "npm run build && node dev/check.js && node dev/smoke.js && npm run check:world"
   },
   "devDependencies": {
+    "@types/three": "^0.187.0",
     "esbuild": "^0.24.0",
     "typescript": "^5.6.0"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
   }
 }
